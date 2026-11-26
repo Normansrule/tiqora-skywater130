@@ -73,7 +73,7 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: equiv warnings tour modes modes-lint sim lint synth area unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge timing run act gl printf spi pytools readme latency adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench
+.PHONY: formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge timing run act gl printf spi pytools readme latency adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench
 
 sim: unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency adjust modes tour shared syncref syncdiff docs
 	@echo ""
@@ -371,6 +371,19 @@ equiv:
 	cd .. && yosys -q -s syn/unit_select_equiv.ys > /dev/null && echo "late operand select: proven equivalent"
 	cd .. && yosys -q -s syn/core_adv_equiv.ys > /dev/null && echo "core fetch-address select from a flip-flop: proven equivalent"
 	cd .. && yosys -q -s syn/regfile_read_equiv.ys > /dev/null && echo "register-file read ports with drivers: proven equivalent"
+
+# Formal proofs (syn/formal/): an armed deadline is never missed, a pin never
+# rises without a cause, a pulse is exactly PW wide, in free run the pin rises on
+# exactly the programmed tick across the 2^32 wrap, a pin edge is captured a
+# constant 3 clocks later, the event queue keeps every
+# event in order or flags overflow, and the rotating register file returns what
+# was written. Unbounded (k-induction), with Yosys + yosys-smtbmc + z3.
+formal:
+	cd .. && sh syn/formal/run.sh
+
+# Break the timing unit, capture, event queue and register file 19 ways; every break must make `make formal` fail.
+formal-mutants:
+	cd .. && python3 syn/formal/mutants.py
 
 # The timing unit (src/sync/*.sv) and its reference model are shared, byte for byte, between Tiqora and
 # Tiqora-Serial. docs/shared_timing.sha256 is identical in both repositories;
