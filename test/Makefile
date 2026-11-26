@@ -73,7 +73,7 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge timing run act gl printf spi pytools readme latency adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl
+.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge timing run act gl printf spi pytools readme latency adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint
 
 sim: unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency adjust modes tour shared syncref syncdiff docs
 	@echo ""
@@ -342,6 +342,16 @@ docs:
 	cd .. && python3 docs/tools/motion.py --check
 	cd .. && python3 docs/tools/routed_map.py --check
 	cd .. && python3 docs/tools/routed_map.py --mutants
+	cd .. && python3 docs/tools/blueprint.py --check
+	cd .. && python3 docs/tools/blueprint.py --mutants
+
+# The blueprint sheet (docs/images/blueprint.svg, docs/site/blueprint.html):
+# drawn from the atlas, checked against it, mutants, and the page in a real
+# browser (needs node and playwright; a missing one fails, it is not skipped).
+blueprint:
+	cd .. && python3 docs/tools/blueprint.py --check
+	cd .. && python3 docs/tools/blueprint.py --mutants
+	cd .. && node docs/tools/blueprint_page_test.js "$$PWD/docs/site/blueprint.html"
 
 # the explorer site: atlas against the RTL (needs Yosys), tours against a fresh
 # simulation, then the site itself
