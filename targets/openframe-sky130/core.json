@@ -3,6 +3,7 @@
     "DESIGN_NAME": "tiqora_openframe_core",
     "VERILOG_FILES": [
         "dir::../../src/tp_pkg.sv",
+        "dir::../../src/tp_drive.sv",
         "dir::../../src/core/tp_nregfile.sv",
         "dir::../../src/core/tp_ncore.sv",
         "dir::../../src/sync/sync_timebase.sv",
@@ -40,7 +41,43 @@
     "RUN_MAGIC_DRC": 1,
     "RUN_KLAYOUT_DRC": 1,
     "RUN_LVS": 1,
+    "VERILOG_DEFINES": [
+        "TP_SKY130_DRIVE"
+    ],
+    "LAYERS_RC": {
+        "*": {
+            "li1": {
+                "res": 0.07176471,
+                "cap": 0.0001928998
+            },
+            "met1": {
+                "res": 0.0008928571,
+                "cap": 0.0001864346
+            },
+            "met2": {
+                "res": 0.0008928571,
+                "cap": 0.0001713578
+            },
+            "met3": {
+                "res": 0.0001566667,
+                "cap": 0.0001885177
+            },
+            "met4": {
+                "res": 0.0001566667,
+                "cap": 0.0001669285
+            },
+            "met5": {
+                "res": 1.78125e-05,
+                "cap": 0.000193193
+            }
+        }
+    },
+    "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 30,
+    "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 30,
     "SYNTH_EXCLUDED_CELL_FILE": "dir::../../src/synth_exclude.cells",
+    "PNR_EXCLUDED_CELL_FILE": "dir::../../src/pnr_exclude.cells",
+    "CTS_DISTANCE_BETWEEN_BUFFERS": 30,
+    "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.25,
     "GRT_ADJUSTMENT": 0.15,
     "CTS_SINK_CLUSTERING_SIZE": 10,
     "RUN_POST_GRT_DESIGN_REPAIR": 1,
@@ -48,7 +85,6 @@
     "PL_RESIZER_SETUP_SLACK_MARGIN": 1.0,
     "GRT_RESIZER_SETUP_SLACK_MARGIN": 0.5,
     "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
-    "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
     "RT_MAX_LAYER": "met4",
     "PDN_MULTILAYER": 0
 }

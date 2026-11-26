@@ -79,6 +79,7 @@ module tb_targets;
     wire [7:0] m_uio_out = {m_csb, m_csa, m_sd_out[3], m_sd_out[2], m_sck, m_sd_out[1], m_sd_out[0], m_csf};
     wire [7:0] m_uio_oe  = {m_ctl_oe, m_ctl_oe, m_sd_oe[3], m_sd_oe[2], m_ctl_oe, m_sd_oe[1], m_sd_oe[0], m_ctl_oe};
 
+`ifndef TB_NO_CAR
     // car: Caravel user_project_wrapper, pads from targets/caravel-sky130.toml
     wire [37:0] c_io_in, c_io_out, c_io_oeb;
     wire [3:0]  c_fsd, c_psd;
@@ -99,6 +100,8 @@ module tb_targets;
     wire [7:0] c_uio_out = c_io_out[31:24];
     wire [7:0] c_uio_oe  = ~c_io_oeb[31:24];
 
+`endif
+`ifndef TB_NO_OPF
     // opf: Openframe openframe_project_wrapper, pads from targets/openframe-sky130.toml
     wire [43:0] o_in, o_out, o_oeb, o_ind, o_dm2, o_dm1, o_dm0;
     wire [3:0]  o_fsd, o_psd;
@@ -130,6 +133,8 @@ module tb_targets;
     wire [7:0] o_uio_oe  = ~{o_oeb[35], o_oeb[43], o_oeb[37], o_oeb[36], o_oeb[40], o_oeb[42], o_oeb[41], o_oeb[39]};
     wire [7:0] o_uo_oeb  = {o_oeb[30], o_oeb[29], o_oeb[28], o_oeb[6], o_oeb[27], o_oeb[26], o_oeb[25], o_oeb[24]};
 
+`endif
+
     // ---------------------------------------------------------------
     // the comparison
     // ---------------------------------------------------------------
@@ -156,10 +161,13 @@ module tb_targets;
     always @(posedge clk) clk_n <= clk_n + 1;
     always @(negedge clk) if (clk_n >= 3) begin
         cmp("sky130/gf180 macro", m_uo, m_uio_out, m_uio_oe);
+`ifndef TB_NO_CAR
         cmp("caravel",            c_uo, c_uio_out, c_uio_oe);
-        cmp("openframe",          o_uo, o_uio_out, o_uio_oe);
         // pad rules: input pads never driven; outputs always driven
         if (c_io_oeb[15:8] !== 8'hFF || c_io_oeb[23:16] !== 8'h00) pad_rule_fail = pad_rule_fail + 1;
+`endif
+`ifndef TB_NO_OPF
+        cmp("openframe",          o_uo, o_uio_out, o_uio_oe);
         if (o_uo_oeb !== 8'h00 || o_oeb[38] !== 1'b1 || o_oeb[5] !== 1'b1) pad_rule_fail = pad_rule_fail + 1;
         for (k = 0; k < 44; k = k + 1) begin
             // a driving Openframe pad must be in a driving mode (dm 110);
@@ -169,6 +177,7 @@ module tb_targets;
         // every pad whose input the core reads keeps its input buffer on
         if ({o_ind[5], o_ind[22:16], o_ind[38], o_ind[37:36], o_ind[42:41]} !== 13'h0)
             pad_rule_fail = pad_rule_fail + 1;
+`endif
     end
 
     // activity, measured on the reference
@@ -195,8 +204,12 @@ module tb_targets;
         #1;
         $readmemh(prog, r_flash.mem);
         $readmemh(prog, m_flash.mem);
+`ifndef TB_NO_CAR
         $readmemh(prog, c_flash.mem);
+`endif
+`ifndef TB_NO_OPF
         $readmemh(prog, o_flash.mem);
+`endif
         ui = 8'h08;
         repeat (20) @(posedge clk);
         rst_n = 1'b1;

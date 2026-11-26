@@ -194,19 +194,23 @@ module tb_mcu;
 
         get_line(got);
         chk(got && line_is("cap?", 4), "the program waits for an input edge");
+        // Move the pin mid-cycle, as a real input with setup and hold time
+        // does. On the rising edge itself the answer depended on the
+        // simulator's ordering (Icarus +3, Verilator +2).
         repeat (100) @(posedge clk);
+        @(negedge clk);
         edge_tick = now;
-        ui_in[5] = 1'b1;
+        ui_in = ui_in | 8'h20;
         repeat (20) @(posedge clk);
         ui_in[5] = 1'b0;
         get_line(got);
         p = 4; num(ch); num(rising); num(ts);
         $display("        edge made at tick %0d, stamped %0d", edge_tick[26:0], ts);
         chk(got && ch == 5 && rising == 1, "the event is channel 5, rising");
-        // The bench moves the pin just after a clock edge, so the latency is
-        // exact: two synchroniser flops plus the edge detector, 3 ticks.
-        chk(ts == edge_tick[26:0] + 3,
-            "its timestamp is the edge's tick plus the fixed 3-tick input latency");
+        // The latency is exact: the two synchroniser flops, 2 ticks
+        // (src/sync/sync_capture.sv), from the tick in which the pin rose.
+        chk(ts == edge_tick[26:0] + 2,
+            "its timestamp is the edge's tick plus the 2-tick synchroniser latency");
 
         get_line(got);
         chk(got && line_is("mark Y", 6), "a software mark comes out of the same queue with its tick");

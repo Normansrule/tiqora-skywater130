@@ -73,7 +73,7 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge timing run act gl printf spi pytools readme latency adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench
+.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge timing run act gl printf spi pytools readme latency adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl
 
 sim: unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency adjust modes tour shared syncref syncdiff docs
 	@echo ""
@@ -168,6 +168,20 @@ targets-bench:
 	sh vv.sh tb_targets.vvp +PROG=xpulse.hex +SEED=$(SEED)
 	sh vv.sh tb_targets.vvp +PROG=isa.hex +SEED=$(SEED)
 	sh vv.sh tb_targets.vvp +PROG=wrap.hex +SEED=$(SEED)
+
+# Gate-level lockstep (python3 syn/targets/tapeout.py glsim TARGET): the same
+# bench and programs with one target's netlist, on its PDK's cell models, in
+# place of that target's RTL (GL_EXCLUDE). tapeout.py fills in the variables.
+GL_NL ?=
+GL_MODELS ?=
+GL_DEFS ?=
+GL_EXCLUDE ?=
+targets-gl: prog
+	@test -n "$(GL_NL)" || { echo "targets-gl: run it through tapeout.py glsim"; exit 2; }
+	@sh iv.sh -g2012 $(GL_DEFS) -o tb_targets_gl.vvp -s tb_targets $(filter-out $(GL_EXCLUDE),$(TARGET_RTL)) $(GL_NL) $(GL_MODELS) qspi_model.sv tb_targets.sv
+	sh vv.sh tb_targets_gl.vvp +PROG=xpulse.hex +SEED=$(SEED)
+	sh vv.sh tb_targets_gl.vvp +PROG=isa.hex +SEED=$(SEED)
+	sh vv.sh tb_targets_gl.vvp +PROG=wrap.hex +SEED=$(SEED)
 
 clean-sim:
 	rm -rf .zig-cache-test .zig-cache-act run_* tb_run_* readme_*
@@ -341,14 +355,16 @@ explorer:
 # at the pins (one 8-tick pulse on uo_out[0], uo_out[7] toggled, the greeting).
 # ONE_SECOND is shortened so the simulation is quick; nothing else changes.
 README_CF = $(CFLAGS_C) -I../sw -DONE_SECOND=20000u
+# The hex files end in a newline: Verilator 5.020's $readmemh drops a last
+# word that has none (found by coverage.py; Icarus reads it).
 readme: pytools
 	python3 readme_check.py extract ../README.md readme_example.c
 	$(ZCC) $(README_CF) -T ../sw/link.ld -Wl,--gc-sections -o readme_flash.elf ../sw/crt0.S ../sw/lib/rt.c readme_example.c
 	$(ZCC) $(README_CF) -T ../sw/link_ram.ld -Wl,--gc-sections -o readme_ram.elf ../sw/crt0.S ../sw/lib/rt.c readme_example.c
 	python3 ../sw/rv32e_check.py readme_flash.elf readme_ram.elf
 	$(ZOBJ) -O binary readme_flash.elf readme_flash.bin && $(ZOBJ) -O binary readme_ram.elf readme_ram.bin
-	python3 -c "d=open('readme_flash.bin','rb').read();d+=b'\\0'*((-len(d))%4);open('readme_flash.hex','w').write('\\n'.join('%08x'%int.from_bytes(d[i:i+4],'little') for i in range(0,len(d),4)))"
-	python3 -c "d=open('readme_ram.bin','rb').read();open('readme_ram.bytes','w').write('\\n'.join('%02x'%b for b in d))"
+	python3 -c "d=open('readme_flash.bin','rb').read();d+=b'\\0'*((-len(d))%4);open('readme_flash.hex','w').write('\\n'.join('%08x'%int.from_bytes(d[i:i+4],'little') for i in range(0,len(d),4))+'\\n')"
+	python3 -c "d=open('readme_ram.bin','rb').read();open('readme_ram.bytes','w').write('\\n'.join('%02x'%b for b in d)+'\\n')"
 	@iverilog -g2012 -o tb_run_readme.vvp -s tb_run $(RTL) qspi_model.sv tb_run.sv > tb_run_readme.log 2>&1 || { grep -v sorry tb_run_readme.log; exit 1; }
 	vvp -n tb_run_readme.vvp +HEX=readme_flash.hex +DIV=434 > readme_flash.txt
 	vvp -n tb_run_readme.vvp +RAMHEX=readme_ram.bytes +DIV=434 > readme_ram.txt
@@ -424,6 +440,16 @@ syncdiff: prog mcu_flash.hex
 	  vvp -n tb_$${t}_tap.vvp +SYNCTAP=tap_$$t.txt > tap_$$t.log 2>&1 || { cat tap_$$t.log; exit 1; }; \
 	done
 	python3 sync_model.py --taps $(foreach t,$(TAPS),tap_$(t).txt)
+
+# Line and toggle coverage of the RTL under src/ from the self-checking
+# benches, rebuilt with Verilator (test/coverage.py). Each bench must also pass
+# there, or print what it prints under Icarus. The floors are the measured
+# totals (Verilator 5.020, 2026-11-26): a change that stops a bench reaching
+# code fails here. Lines left unrun are listed in coverage_report.txt and
+# explained in docs/TESTING.md.
+COV_BENCHES = unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency adjust modes tour
+coverage:
+	python3 coverage.py --min-line 99.0 --min-toggle 83.5 $(COV_BENCHES)
 
 audit-mutants:
 	python3 audit_mutants.py

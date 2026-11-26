@@ -30,7 +30,7 @@ Each testbench ends with a line like `51 checks, 0 failures`, and `make sim` sto
 
 | Bench | Checks | What it proves |
 |---|---:|---|
-| unit | 50 | timing-unit blocks, rotating register file (including 4,000 random clocks against a model, every phase), UART, GPIO |
+| unit | 52 | timing-unit blocks, rotating register file (including 4,000 random clocks against a model, every phase), UART, GPIO |
 | soc | 12 | boots, arms a deadline, the trigger lands on the exact tick |
 | isa | 51 | every RV32E base instruction vs Python-computed results |
 | stress | 26 | 8 simultaneous captures, queue overflow, 2³² rollover, sticky LATE bit |
@@ -50,6 +50,29 @@ Each testbench ends with a line like `51 checks, 0 failures`, and `make sim` sto
 | shared | 8 files | the timing unit, its reference model and the trace tap (`test/sync_tap.sv`) match Tiqora-Serial's, by SHA-256 manifest |
 | syncref | 4 | the timing unit against a Python reference model (`test/sync_model.py`), every output on every clock, 60,000 random clocks in each of three builds (Tiqora, Tiqora-Serial and a small stress build), and no pin event lost without overflow |
 | syncdiff | 4 | the same model replays the timing unit as the CPU drives it inside the whole chip (`test/sync_tap.sv` in tb_xpulse, tb_mcu, tb_wake, tb_soc), every output on every clock; Tiqora-Serial checks its UART front end against the same model |
+
+**Coverage, and what a second simulator found (2026-11-26).** `make coverage`
+(`test/coverage.py`, shared with Tiqora-Serial) rebuilds every bench above with
+Verilator 5.020's line and toggle coverage and runs it again. A bench must pass
+there as well, or, where `make` judges its output with a script, print exactly
+what it prints under Icarus. Measured: 399 of 403 line points (99.0%) and 4,548
+of 5,444 toggle points (83.5%) of `src/`; those are the floors. The four unrun
+lines are not reachable: the `default` arms of the core, QSPI and SIMD case
+statements (every encoding is named), and the flash-read arm of the QSPI
+controller's `Q_END`, which flash reads leave from `Q_DATA` a clock early.
+The slow-down arm of the timebase rate trim was the one real gap (98.8%
+before); `make unit` now checks rates of -2^23 and 0 as well, and two
+`make audit-mutants` mutants show those checks fail when that arm breaks.
+
+Running the benches on a second simulator found six bench problems, none in
+the RTL. Four were races where a bench moved an input, or released reset, on
+the same clock edge the chip samples it, so the result depended on the
+simulator's ordering: `tb_mcu` now moves its capture pin mid-cycle (the exact
+latency is 2 ticks, the synchroniser, where the old same-edge measurement said
+3), and `tb_run`, `tb_modes` and `tb_tour` leave reset between edges (every
+printed number and the tour trace are unchanged under Icarus). `tb_c` listened
+to TX during reset, before the TX flop has a value. And the README example's
+hex file ended without a newline, which Verilator's `$readmemh` drops.
 
 **Two event-loss bugs the reference model found, fixed 2026-10-26.** The
 timing unit promises that every pin event is either queued or counted by the

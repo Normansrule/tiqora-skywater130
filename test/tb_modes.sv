@@ -160,6 +160,7 @@ module tb_modes;
         check(n_slot > 100 && n_exp_trap > 20 && dead_slot >= 0 && exp_msets > 0, "expectation file is complete");
 
         repeat (20) @(posedge clk);
+        @(negedge clk);                    // between edges: no ordering race
         rst_n = 1'b1;
         while (!halt && cyc < TIMEOUT) @(posedge clk);
         repeat (40) @(posedge clk);

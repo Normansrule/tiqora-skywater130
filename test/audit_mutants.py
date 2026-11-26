@@ -27,10 +27,20 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 # ones, so the rest of the byte goes out as idle-high bits): the mutant
 # below keeps both, which does put the half-sent byte back on the line.
 MUTANTS = [
+    ("coverage: a slowed timebase ignores its fraction carry",
+     "src/sync/sync_timebase.sv",
+     "if (rate_neg) step = frac_co ? 32'd0 : 32'd1;",
+     "if (rate_neg) step = 32'd1;",
+     "unit"),
+    ("coverage: the TRATE sign bit is dropped (a slow-down speeds up)",
+     "src/sync/sync_timebase.sv",
+     "rate_neg <= rate_in[31];",
+     "rate_neg <= 1'b0;",
+     "unit"),
     ("reset: a deadline stays armed through reset",
      "src/sync/sync_compare.sv",
-     "armed[i]     <= 1'b0;",
-     "armed[i]     <= (armed[i] === 1'b1);",
+     "armed[i]       <= 1'b0;\n                    deadline_m1[i] <= 32'hFFFF_FFFF;",
+     "armed[i]       <= (armed[i] === 1'b1);\n                    deadline_m1[i] <= 32'hFFFF_FFFF;",
      "reset"),
     ("reset: a trigger pulse carries on through reset",
      "src/sync/sync_compare.sv",

@@ -3,6 +3,7 @@
     "DESIGN_NAME": "tiqora_macro",
     "VERILOG_FILES": [
         "dir::../../src/tp_pkg.sv",
+        "dir::../../src/tp_drive.sv",
         "dir::../../src/core/tp_nregfile.sv",
         "dir::../../src/core/tp_ncore.sv",
         "dir::../../src/sync/sync_timebase.sv",

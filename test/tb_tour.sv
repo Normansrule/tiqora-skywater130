@@ -110,15 +110,22 @@ module tb_tour;
     end
 
     integer n, wake_clocks, ecall_word;
+    // `waking` as it stood half a clock before each rising edge. Read on
+    // the edge itself, it was the value before or after that edge's update
+    // depending on the simulator (Icarus before, Verilator after).
+    reg waking_n = 1'b1;
+    always @(negedge clk) waking_n <= dut.u_soc.u_qspi.waking;
     initial begin
         $readmemh("tour.hex", u_flash.mem);
         if (!$value$plusargs("ECALL=%d", ecall_word)) ecall_word = -1;
         if ($value$plusargs("TRACE=%s", tracefile)) fd = $fopen(tracefile, "w");
         if (fd != 0) $fwrite(fd, "cycle rst_n ui_in uo_out uio_out uio_oe uio_in state phase pc ir a_n bx_n sum_n cin cout rf_we rf_wd imem_req imem_rvalid imem_rdata dmem_addr dmem_req q_state waking wstep now deadline0 armed0 qcount1 qcount0 ovf t_valid t_rdata\n");
+        // Leave reset 1 ns after a rising edge: the flops first see it on the
+        // next edge in every simulator, and the trace is the same as before.
         repeat (4) @(posedge clk);
-        rst_n = 1'b1;
+        #1 rst_n = 1'b1;
         n = 0;
-        while (dut.u_soc.u_qspi.waking && n < 2000) begin @(posedge clk); n = n + 1; end
+        while (waking_n && n < 2000) begin @(posedge clk); n = n + 1; end
         wake_clocks = n;
         chk(!dut.u_soc.u_qspi.waking, "the memory wake-up sequence finishes");
         chk(u_flash.cont === 1'b1 && u_psram.qpi === 1'b1, "flash in continuous read, RAM in QPI mode");

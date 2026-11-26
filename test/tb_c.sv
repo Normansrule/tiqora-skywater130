@@ -121,8 +121,12 @@ module tb_c;
         $display("\n=== C on Tiqora (compiled by Clang, RV32E) ===");
 
         $display("[1: from flash]");
-        rx_n = 0; rx_on = 1'b1; rx_div = PROG_DIV;
-        repeat (10) @(posedge clk); rst_n = 1'b1;
+        // Listen from the end of reset. Before its first clock the TX flop
+        // has no value yet: X in Icarus, 0 in a two-state simulator,
+        // where a receiver already listening reads a start bit and
+        // a 0xFF that the chip never sent. tb_reset checks TX idles high in reset.
+        rx_n = 0; rx_div = PROG_DIV;
+        repeat (10) @(posedge clk); rst_n = 1'b1; rx_on = 1'b1;
         wait_halt("flash");
         compare("flash");
 

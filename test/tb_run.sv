@@ -127,7 +127,9 @@ module tb_run;
             $readmemh(hexfile, u_flash.mem);
         end
         $display("--- Tiqora (simulated RTL, 50 MHz) ---");
-        repeat (10) @(posedge clk); rst_n = 1'b1;
+        // leave reset between clock edges, so no simulator has to order a
+        // reset change against the flops that sample it
+        repeat (10) @(posedge clk); @(negedge clk); rst_n = 1'b1;
         while (!dut.u_soc.g_cpu.u_core.halted && n < maxclk) begin @(posedge clk); n = n + 1; end
         repeat (40 * DIV) @(posedge clk);
         $display("--- %s after %0d clocks (%0.2f ms at 50 MHz), %0d bytes printed%s ---",

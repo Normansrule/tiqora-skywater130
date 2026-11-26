@@ -669,7 +669,7 @@ read every line of, down to the transistors, with a timing unit most microcontro
 | Test | What it proves | Checks |
 |---|---|---:|
 | `make isa` | every RV32E base instruction, vs. Python-computed results | 51 |
-| `make unit` | timing unit blocks, rotating register file, UART, GPIO | 50 |
+| `make unit` | timing unit blocks, rotating register file, UART, GPIO | 52 |
 | `make stress` | 8 simultaneous captures, queue overflow, 2³² rollover, sticky LATE bit | 26 |
 | `make xpulse` | all eleven Xpulse instructions | 15 |
 | `make soc` | boots, arms a deadline, trigger lands on the exact tick | 12 |
@@ -698,6 +698,7 @@ read every line of, down to the transistors, with a timing unit most microcontro
 | `make gl` | the same cocotb tests on a netlist synthesized to sky130 cells (`make GATES=yes` on the post-layout one) | 5 + 1 skipped (main 3684851, 2026-10-27) |
 | `tpload.py selftest` | the PC-side loader: framing, check word, error cases | 13 |
 | `make lint` | Verilator `-Wall`, no waivers | clean |
+| `make coverage` | every `make sim` bench rebuilt with Verilator 5.020: each must pass there too (or print what it prints under Icarus), and line and toggle coverage of `src/` must stay at the measured floor ([docs/TESTING.md](docs/TESTING.md)) | 99.0% line, 83.5% toggle |
 
 Tiqora was cross-checked against the RISC-V conformance suite and against TinyQV, the
 closest silicon-proven design; [docs/REFERENCES.md](docs/REFERENCES.md) lists what matched and

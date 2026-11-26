@@ -222,6 +222,24 @@ module tb_unit;
         chk((tb_now - t_mark) === 32'd150,
             "rate +2^23 adds 50 extra ticks in 100 clocks");
 
+        // the slow-down arm: bit 31 set drops one tick every two clocks
+        @(negedge clk);
+        tb_rate = 32'h8080_0000; tb_rate_we = 1'b1;
+        @(negedge clk);
+        tb_rate_we = 1'b0;
+        @(negedge clk);
+        t_mark = tb_now;
+        repeat (100) @(negedge clk);
+        chk((tb_now - t_mark) === 32'd50,
+            "rate -2^23 (bit 31) drops 50 ticks in 100 clocks");
+        @(negedge clk);
+        tb_rate = 32'd0; tb_rate_we = 1'b1;
+        @(negedge clk);
+        tb_rate_we = 1'b0;
+        t_mark = tb_now;
+        repeat (100) @(negedge clk);
+        chk((tb_now - t_mark) === 32'd100, "rate 0 is one tick per clock again");
+
         // -------------------------------------------------------------
         section("sync_event_fifo");
         @(negedge clk); fq_rst = 1'b0;

@@ -7,6 +7,13 @@ kind = "macro"
 summary = "Hard macro for any sky130 chip, plain pins"
 pdk = "sky130A"
 
+# The physical recipe the Tiny Tapeout build converged with on this RTL,
+# taken from src/config.json (rule T9) so there is one source: tp_drive's
+# sky130 buffers (TP_SKY130_DRIVE), the wire-capacitance calibration
+# (LAYERS_RC), the repair margins and the excluded cells. Without them the
+# slow corner fails max slew (targets round 2, 2026-11-20).
+inherit_tt = ["VERILOG_DEFINES", "LAYERS_RC", "GRT_DESIGN_REPAIR_MAX_SLEW_PCT", "GRT_DESIGN_REPAIR_MAX_CAP_PCT", "SYNTH_EXCLUDED_CELL_FILE", "PNR_EXCLUDED_CELL_FILE", "CTS_DISTANCE_BETWEEN_BUFFERS", "GRT_RESIZER_HOLD_SLACK_MARGIN"]
+
 [design]
 top = "tiqora_macro"
 files = ["src/targets/tiqora_macro.sv"]
@@ -36,7 +43,6 @@ max_util_pct = 70
 # timing-repair settings are the ones the Tiny Tapeout 3x2 run converged
 # with (src/config.json explains each).
 [librelane]
-SYNTH_EXCLUDED_CELL_FILE = "dir::../../src/synth_exclude.cells"
 GRT_ADJUSTMENT = 0.15
 CTS_SINK_CLUSTERING_SIZE = 10
 RUN_POST_GRT_DESIGN_REPAIR = 1
@@ -44,6 +50,5 @@ RUN_POST_GRT_RESIZER_TIMING = 1
 PL_RESIZER_SETUP_SLACK_MARGIN = 1.0
 GRT_RESIZER_SETUP_SLACK_MARGIN = 0.5
 PL_RESIZER_HOLD_SLACK_MARGIN = 0.1
-GRT_RESIZER_HOLD_SLACK_MARGIN = 0.05
 RT_MAX_LAYER = "met4"
 PDN_MULTILAYER = 0
