@@ -3,6 +3,7 @@
   "cards": [
     {
       "id": "time",
+      "hue": "timing",
       "eyebrow": "Xpulse timing",
       "evidence": "recorded",
       "visual": "wave",
@@ -15,6 +16,7 @@
     },
     {
       "id": "core",
+      "hue": "compute",
       "eyebrow": "The core",
       "evidence": "measured",
       "visual": "ring",
@@ -32,6 +34,7 @@
     },
     {
       "id": "die",
+      "hue": "pins",
       "eyebrow": "Tiny Tapeout",
       "evidence": "measured",
       "visual": "die",
@@ -54,6 +57,7 @@
     },
     {
       "id": "evidence",
+      "hue": "evidence",
       "eyebrow": "Evidence",
       "evidence": "measured",
       "visual": "bars",
