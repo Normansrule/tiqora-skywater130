@@ -1,0 +1,408 @@
+{
+  "product": "Tiqora",
+  "soc": "src/tp_soc.sv",
+  "pkg": "src/tp_pkg.sv",
+  "unit": "src/sync/sync_unit.sv",
+  "periph": "src/periph/tp_periph.sv",
+  "isa": 11,
+  "timing_params": {
+    "NCH": "{} capture channels",
+    "NCMP": "{} deadline triggers",
+    "DEPTH": "event queue depth {}"
+  },
+  "flag_params": {
+    "LATE": "Sticky LATE flag (STAT bit 7)"
+  },
+  "registers_intro": "The same registers are reached two ways: by the Xpulse instructions (no bus access) and as words at `0x2000_0000` + 4 × offset. From the `SR_*` constants in `src/tp_pkg.sv`. Event words read from `EVENT` or `TPOP`: bit 31 software mark, bits 30:28 channel, bit 27 rising edge, bits 26:0 the timestamp's low 27 bits.",
+  "status_fields": {
+    "fifo_count": "events waiting in the queue",
+    "fifo_empty": "queue empty",
+    "fifo_full": "queue full",
+    "fifo_ovf": "overflow: an event was lost; sticky until reset",
+    "late": "LATE: a deadline fired on a tick other than the armed one; sticky until reset",
+    "armed": "one bit per trigger: a deadline is armed",
+    "trig_pin": "one bit per trigger: the trigger pin's level",
+    "cap_level": "one bit per capture channel: the synchronised pin level"
+  },
+  "sections": [
+    {
+      "title": "Features",
+      "after": "summary",
+      "claims": [
+        {
+          "text": "RV32E: the full base integer instruction set with 16 registers, compiled by stock GCC or Clang for `-march=rv32e -mabi=ilp32e`; the official RISC-V architecture tests for RV32E pass",
+          "label": "measured",
+          "version": "main 3684851, 2026-10-27",
+          "command": "make -C test act",
+          "verify": [
+            {
+              "file": "test/Makefile",
+              "pattern": "^act:"
+            }
+          ]
+        },
+        {
+          "text": "Not implemented: interrupts, CSRs, compressed instructions, misaligned-access traps. An illegal instruction is skipped and latches the ILLEGAL pin",
+          "label": "design",
+          "verify": [
+            {
+              "file": "src/core/tp_ncore.sv",
+              "pattern": "Not implemented, by design: interrupts, CSRs, misaligned access traps"
+            }
+          ]
+        },
+        {
+          "text": "Executes in place from QSPI flash (continuous quad read) or from QSPI RAM; up to 16 MB flash and two 8 MB RAMs on one Pmod",
+          "label": "design",
+          "verify": [
+            {
+              "file": "src/tp_pkg.sv",
+              "pattern": "DEV_FLASH = 4'h0"
+            },
+            {
+              "file": "src/tp_pkg.sv",
+              "pattern": "DEV_PSRAM = 4'h1"
+            }
+          ]
+        },
+        {
+          "text": "The chip wakes its own flash and RAMs after every reset, from power-up state or from fast mode, with no host setup",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test wake",
+          "verify": [
+            {
+              "file": "test/Makefile",
+              "pattern": "^wake:"
+            },
+            {
+              "file": "test/tb_wake.sv",
+              "pattern": "WAKE-UP TEST PASSED"
+            }
+          ]
+        },
+        {
+          "text": "UART at 115,200 baud after reset (434 clocks per bit at 50 MHz; `UART_DIV` changes it)",
+          "label": "design",
+          "verify": [
+            {
+              "file": "src/periph/tp_periph.sv",
+              "pattern": "parameter logic \\[11:0\\] DIV_RESET = 12'd434"
+            }
+          ]
+        },
+        {
+          "text": "Every output pin is either a GPIO or its built-in function, chosen per pin by `GPIO_SEL`; all eight show their function after reset",
+          "label": "design",
+          "verify": [
+            {
+              "file": "src/periph/tp_periph.sv",
+              "pattern": "gpio_sel <= 8'hFF;"
+            }
+          ]
+        },
+        {
+          "text": "Speed: 18.32 clocks per instruction on straight-line ALU code (`bench_alu.c`), 40.30 on sort, checksum and CRC-32 (`bench_kernel.c`); at 50 MHz that is 2.73 and 1.24 million instructions per second",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28, RTL simulation",
+          "command": "make -C test cpi",
+          "verify": [
+            {
+              "file": "test/Makefile",
+              "pattern": "^CPI_ALU    = 18\\.32$"
+            },
+            {
+              "file": "test/Makefile",
+              "pattern": "^CPI_KERNEL = 40\\.30$"
+            }
+          ]
+        },
+        {
+          "text": "Formal proofs (Yosys + z3, bounded 8 clocks from reset, then 4-induction) of the timebase, the deadline comparators, the event queue, the capture lanes and the rotating register file; every proof is broken by its mutants",
+          "label": "measured",
+          "version": "blueprint 58c97dc + this branch's formal fixes, 2026-11-28, Yosys 0.33, z3",
+          "command": "make -C test formal formal-mutants",
+          "verify": [
+            {
+              "file": "syn/formal/run.sh",
+              "pattern": "^prove sync_compare  syn/formal/compare_props.svh \\$DM1$"
+            },
+            {
+              "file": "syn/formal/mutants.py",
+              "pattern": "proof = \\[l for l in fail if \"counterexample\" in l or \"induction\" in l\\]"
+            },
+            {
+              "file": "syn/formal/run.sh",
+              "pattern": "prove tp_nregfile syn/formal/regfile_props.svh"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Timing characteristics",
+      "intro": "Clock cycles of the 50 MHz design clock (one timebase tick each), measured in RTL simulation at the pins unless the row says otherwise.",
+      "claims": [
+        {
+          "text": "A deadline drives its trigger pin on exactly the armed tick",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test mcu",
+          "verify": [
+            {
+              "file": "test/tb_mcu.sv",
+              "pattern": "chk\\(trig_tick == d, \"trigger 0 rises on exactly that tick\"\\)"
+            }
+          ]
+        },
+        {
+          "text": "The same holds while the core switches CPU, GPU and TPU modes (FPGA and full-chip builds with the modes)",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test modes SEED=1",
+          "verify": [
+            {
+              "file": "test/tb_modes.sv",
+              "pattern": "trig_rise_time == dl, \"TRIG0 edge on the exact armed tick across mode switches\""
+            }
+          ]
+        },
+        {
+          "text": "A capture pin's edge is stamped with the tick it arrived in plus 2 (the two synchroniser flip-flops)",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test mcu",
+          "verify": [
+            {
+              "file": "test/tb_mcu.sv",
+              "pattern": "chk\\(ts == edge_tick\\[26:0\\] \\+ 2,"
+            }
+          ]
+        },
+        {
+          "text": "Edges on several channels in the same clock share one timestamp and leave the queue in channel order (checked with a depth-8 queue; the chip's queue holds 2 and further events set OVF)",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test stress",
+          "verify": [
+            {
+              "file": "test/tb_stress.sv",
+              "pattern": "chk\\(same_ts,\\s+\"coincident events share one timestamp\"\\)"
+            }
+          ]
+        },
+        {
+          "text": "Software parked on a deadline (`TWAIT`) resumes 10 to 17 clocks after it, depending on the register-rotation phase; the pin itself is exact",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test latency",
+          "verify": [
+            {
+              "file": "test/Makefile",
+              "pattern": "ok = \\(lo, hi\\) == \\(10, 17\\)"
+            }
+          ]
+        },
+        {
+          "text": "Deadlines are wrap-safe: one armed 32 ticks ahead through the 2^32 wrap neither fires early nor is missed",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test stress",
+          "verify": [
+            {
+              "file": "test/tb_stress.sv",
+              "pattern": "\"a deadline on the far side of the wrap does not fire early\""
+            },
+            {
+              "file": "test/tb_stress.sv",
+              "pattern": "chk\\(seen, \"the trigger fired after the wrap\"\\)"
+            }
+          ]
+        },
+        {
+          "text": "A deadline already passed when armed fires at once and sets the sticky LATE bit (STAT bit 7)",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test stress",
+          "verify": [
+            {
+              "file": "test/tb_stress.sv",
+              "pattern": "\"a deadline already passed when armed fires at once and raises LATE\""
+            }
+          ]
+        },
+        {
+          "text": "Stepping the timebase (`TADJ`) forward past an armed deadline fires it once at the step; backward before one delays it, and it fires once",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test adjust",
+          "verify": [
+            {
+              "file": "test/Makefile",
+              "pattern": "forward step past an armed deadline fires it AT the step, exactly once"
+            }
+          ]
+        },
+        {
+          "text": "Highest clock with setup timing met at the slowest corner (max_ss_100C_1v60): about 53 MHz",
+          "label": "estimate",
+          "basis": "20 ns period minus the +1.28 ns routed setup slack at max_ss_100C_1v60, GitHub run 44119238814 (branch tapeout-audit 476dc44, LibreLane 3.0.14); see Status"
+        }
+      ]
+    },
+    {
+      "title": "Reset and boot",
+      "claims": [
+        {
+          "text": "A one-clock reset at any point (UART, fetch, RAM access, armed deadline, pulse, capture) returns every output pin to its power-up value, with the timebase at 0, nothing armed and the queue empty",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test reset",
+          "verify": [
+            {
+              "file": "test/tb_reset.sv",
+              "pattern": "\": every output pin is at its power-up reset value\""
+            },
+            {
+              "file": "test/tb_reset.sv",
+              "pattern": "\": timebase 0, nothing armed, queue empty, no overflow, no trigger\""
+            }
+          ]
+        },
+        {
+          "text": "`ui[7]` high while reset is released starts the UART bootloader in the boot ROM; low runs from flash",
+          "label": "design",
+          "verify": [
+            {
+              "file": "src/tp_soc.sv",
+              "pattern": "\\.boot\\s+\\(ui\\[7\\]\\)"
+            }
+          ]
+        },
+        {
+          "text": "`ui[2:0]` while reset is held set the QSPI read latency",
+          "label": "design",
+          "verify": [
+            {
+              "file": "src/tp_soc.sv",
+              "pattern": "if \\(rst\\) rd_latency <= ui\\[2:0\\];"
+            }
+          ]
+        },
+        {
+          "text": "The bootloader refuses a length over 8 MB with `!` before storing a byte, accepts exactly 8 MB, and refuses an image whose check word does not match with `?`, so a corrupted image never runs",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test boot",
+          "verify": [
+            {
+              "file": "test/tb_boot.sv",
+              "pattern": "\": refused with !, TP> again, RAM untouched\""
+            },
+            {
+              "file": "test/tb_boot.sv",
+              "pattern": "\"length exactly 8 MB: accepted"
+            },
+            {
+              "file": "test/tb_boot.sv",
+              "pattern": "\"and the corrupted image never ran"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Known limitations",
+      "claims": [
+        {
+          "text": "Only address bits 31:28 (device) and 23:0 (offset) are decoded, so each device repeats every 16 MB inside its 256 MB slot",
+          "label": "design",
+          "verify": [
+            {
+              "file": "src/bus/tp_bus.sv",
+              "pattern": "assign q_addr  = use_data \\? dmem_addr\\[23:0\\] : imem_addr\\[23:0\\];"
+            },
+            {
+              "file": "src/bus/tp_bus.sv",
+              "pattern": "assign d_dev = dmem_addr\\[31:28\\];"
+            }
+          ]
+        },
+        {
+          "text": "An unmapped address answers a load with 0 and drops a store; a jump there fetches 0, which raises ILLEGAL",
+          "label": "measured",
+          "version": "blueprint 58c97dc, 2026-11-28",
+          "command": "make -C test unmapped",
+          "verify": [
+            {
+              "file": "test/tb_unmapped.sv",
+              "pattern": "ILLEGAL rose after the jump into unmapped space"
+            }
+          ]
+        },
+        {
+          "text": "The event queue holds 2 events; a third before a pop is lost and sets the sticky OVF flag (STAT bit 6, pin `uo[3]`)",
+          "label": "design",
+          "verify": [
+            {
+              "file": "src/tp_soc.sv",
+              "pattern": "parameter int\\s+DEPTH\\s+= 2,"
+            },
+            {
+              "file": "src/sync/sync_unit.sv",
+              "pattern": "status\\[6\\]\\s+= fifo_ovf;"
+            }
+          ]
+        },
+        {
+          "text": "Event timestamps carry the low 27 bits of the timebase (2.68 s at 50 MHz before they wrap); read `TIME` to place them",
+          "label": "design",
+          "verify": [
+            {
+              "file": "src/sync/sync_unit.sv",
+              "pattern": "assign fifo_wdata = \\{1'b0, sel_ch, work_rise\\[sel_ch\\], work_ts\\};"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "rtl_mutants": [
+    {
+      "name": "RTL: UART reset divisor 434 -> 433",
+      "file": "src/periph/tp_periph.sv",
+      "old": "DIV_RESET = 12'd434",
+      "new": "DIV_RESET = 12'd433"
+    },
+    {
+      "name": "RTL: event queue depth 2 -> 4",
+      "file": "src/tp_soc.sv",
+      "old": "DEPTH    = 2,",
+      "new": "DEPTH    = 4,"
+    },
+    {
+      "name": "RTL: GPIO_SEL resets to 0x00",
+      "file": "src/periph/tp_periph.sv",
+      "old": "gpio_sel <= 8'hFF;",
+      "new": "gpio_sel <= 8'h00;"
+    },
+    {
+      "name": "test: wake-latency bound widened to 10..18",
+      "file": "test/Makefile",
+      "old": "(lo, hi) == (10, 17)",
+      "new": "(lo, hi) == (10, 18)"
+    },
+    {
+      "name": "test: documented CPI changed",
+      "file": "test/Makefile",
+      "old": "CPI_ALU    = 18.32",
+      "new": "CPI_ALU    = 18.40"
+    },
+    {
+      "name": "RTL: Xpulse TPW sub-op renumbered",
+      "file": "src/tp_pkg.sv",
+      "old": "TCTL_PW   = 7'd3",
+      "new": "TCTL_PW   = 7'd4"
+    }
+  ]
+}

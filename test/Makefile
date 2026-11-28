@@ -73,9 +73,9 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge timing run act gl printf spi pytools readme latency adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint
+.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint
 
-sim: unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency adjust modes tour shared syncref syncdiff docs
+sim: unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency cpi adjust modes tour shared syncref syncdiff docs
 	@echo ""
 	@echo "all testbenches finished — check for FAILED above"
 
@@ -344,6 +344,8 @@ docs:
 	cd .. && python3 docs/tools/routed_map.py --mutants
 	cd .. && python3 docs/tools/blueprint.py --check
 	cd .. && python3 docs/tools/blueprint.py --mutants
+	cd .. && python3 docs/tools/datasheet.py --check
+	cd .. && python3 docs/tools/datasheet.py --mutants
 
 # The blueprint sheet (docs/images/blueprint.svg, docs/site/blueprint.html):
 # drawn from the atlas, checked against it, mutants, and the page in a real
@@ -387,6 +389,16 @@ readme: pytools
 latency:
 	@$(MAKE) -s run PROG=../sw/examples/wake_latency.c > latency_out.txt 2>&1 || { cat latency_out.txt; exit 1; }
 	@python3 -c "import re,sys; m=re.search(r'min (\\d+), max (\\d+)', open('latency_out.txt').read()); lo,hi=int(m.group(1)),int(m.group(2)); print('wake latency %d..%d clocks (documented bound 10..17)' % (lo,hi)); ok = (lo, hi) == (10, 17); print('1 checks, %d failures' % (not ok)); sys.exit(0 if ok else 1)"
+
+# Speed, as the README and the datasheet quote it: clocks per instruction of the
+# two benchmarks, counted by tb_run's +PROFILE on the RTL. A change that makes the
+# core faster or slower fails here until the documented numbers are re-measured.
+CPI_ALU    = 18.32
+CPI_KERNEL = 40.30
+cpi:
+	@$(MAKE) -s run PROG=../sw/examples/bench_alu.c RUNARGS=+PROFILE > cpi_alu.txt 2>&1 || { cat cpi_alu.txt; exit 1; }
+	@$(MAKE) -s run PROG=../sw/examples/bench_kernel.c RUNARGS=+PROFILE > cpi_kernel.txt 2>&1 || { cat cpi_kernel.txt; exit 1; }
+	@python3 -c "import re,sys; r=[(n,f,w,re.search(r'= ([0-9.]+) clocks per instruction', open(f).read())) for n,f,w in (('bench_alu','cpi_alu.txt','$(CPI_ALU)'),('bench_kernel','cpi_kernel.txt','$(CPI_KERNEL)'))]; ok=[m is not None and m.group(1)==w for n,f,w,m in r]; [print(('  ok    ' if o else '  FAIL  ')+'%s: %s clocks per instruction (documented %s)' % (n, m.group(1) if m else 'no profile line', w)) for o,(n,f,w,m) in zip(ok,r)]; print('%d checks, %d failures' % (len(ok), ok.count(False))); sys.exit(0 if all(ok) else 1)"
 
 # Time steps (TADJ) neither skip nor repeat a deadline: forward past an armed
 # deadline fires it once; backward behind a fired one does not refire it;

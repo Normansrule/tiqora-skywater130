@@ -214,7 +214,7 @@ Only address bits 31:28 (device) and 23:0 (offset) are decoded, so each device r
 | `0x00` | `GPIO_OUT` | RW | value on output pins in GPIO mode |
 | `0x04` | `GPIO_IN` | R | the eight input pins, synchronized |
 | `0x08` | `GPIO_SEL` | RW | per pin: 1 = built-in function, 0 = GPIO (reset `0xFF`) |
-| `0x0C` | `UART_DATA` | W / R | write: send a byte · read: last byte received (clears `RX_VALID`) |
+| `0x0C` | `UART_DATA` | W / R | write: send a byte · read: last byte received (clears `RX_VALID` and `RX_OVERRUN`) |
 | `0x10` | `UART_STAT` | R | bit 0 `TX_BUSY` · bit 1 `RX_VALID` · bit 2 `RX_OVERRUN` |
 | `0x14` | `UART_DIV` | RW | clocks per bit (reset 434 = 115,200 baud at 50 MHz) |
 | `0x18` | `GPIO_SET` | W | `GPIO_OUT |= value` |
