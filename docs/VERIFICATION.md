@@ -7,7 +7,8 @@ Run everything with `cd test && make sim && make && make lint`, plus `make act` 
 
 | Test | What it proves | Checks |
 |---|---|---:|
-| `make isa` | every RV32E base instruction, vs. Python-computed results | 51 |
+| `make isa` | every RV32E base instruction, vs. Python-computed results | 57 |
+| `make isarand` | 8 random 300-instruction RV32E programs (`sw/mkrandisa.py`) vs. its own Python instruction-set simulator: every register, 32 scratch words and about 120 intermediate results per program | 8 seeds, ~170 each |
 | `make unit` | timing unit blocks, rotating register file, UART, GPIO | 50 |
 | `make stress` | 8 simultaneous captures, queue overflow, 2³² rollover, sticky LATE bit | 26 |
 | `make xpulse` | all eleven Xpulse instructions | 15 |

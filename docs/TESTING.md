@@ -32,7 +32,8 @@ Each testbench ends with a line like `51 checks, 0 failures`, and `make sim` sto
 |---|---:|---|
 | unit | 52 | timing-unit blocks, rotating register file (including 4,000 random clocks against a model, every phase), UART, GPIO |
 | soc | 12 | boots, arms a deadline, the trigger lands on the exact tick |
-| isa | 51 | every RV32E base instruction vs Python-computed results |
+| isa | 57 | every RV32E base instruction vs Python-computed results |
+| isarand | ~170 per seed, 8 seeds | random RV32E programs (`sw/mkrandisa.py`, `ISARAND_SEEDS=`) vs that script's own instruction-set simulator; most results are also stored as they are made, so a wrong value that is later overwritten is still seen. It caught two injected core faults that the fixed `isa` program missed (a register shift of 16 or more, and LH sign-extending from bit 7; both are now `make audit-mutants` mutants, and `isa` has a named case for each). The core itself had neither fault |
 | stress | 26 | 8 simultaneous captures, queue overflow, 2³² rollover, sticky LATE bit |
 | wrap | 10 | `TWAIT` across the timebase rollover |
 | xpulse | 15 | all eleven timing instructions |

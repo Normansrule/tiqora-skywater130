@@ -87,6 +87,28 @@ MUTANTS = [
      "tp_pkg::TF3_POP:  t_rdata = fifo_empty ? 32'd0 : fifo_rdata;",
      "tp_pkg::TF3_POP:  t_rdata = fifo_rdata;",
      "syncdiff"),
+    # The core's datapath against random programs (make isarand, sw/mkrandisa.py).
+    # The first two slipped past the fixed program of make isa until
+    # 2026-12-01 (its LH values had bit 15 equal to bit 7, its register
+    # shifts were all by 4); mkisa.py now has a named case for each.
+    ("isarand: a register shift drops rs2 bit 4 (shifts of 16+ wrong)",
+     "src/core/tp_ncore.sv", "shamt[4] <= rs2_n[0];", "shamt[4] <= 1'b0;", "isarand"),
+    ("isa: a register shift drops rs2 bit 4 (shifts of 16+ wrong)",
+     "src/core/tp_ncore.sv", "shamt[4] <= rs2_n[0];", "shamt[4] <= 1'b0;", "isa"),
+    ("isarand: LH sign-extends from bit 7",
+     "src/core/tp_ncore.sv", "{{16{ld_half[15]}}, ld_half}", "{{16{ld_half[7]}}, ld_half}", "isarand"),
+    ("isa: LH sign-extends from bit 7",
+     "src/core/tp_ncore.sv", "{{16{ld_half[15]}}, ld_half}", "{{16{ld_half[7]}}, ld_half}", "isa"),
+    ("isarand: SRA fills from bit 30",
+     "src/core/tp_ncore.sv", "ir[30] && mdr[31];", "ir[30] && mdr[30];", "isarand"),
+    ("isarand: signed compare takes the sign of b",
+     "src/core/tp_ncore.sv", "? a_n[3] : sum_n[3];", "? b_n[3] : sum_n[3];", "isarand"),
+    ("isarand: SH to the upper half enables the wrong lanes",
+     "src/core/tp_ncore.sv", "dmem_be = mar[1] ? 4'b1100 : 4'b0011;", "dmem_be = mar[0] ? 4'b1100 : 4'b0011;", "isarand"),
+    ("isarand: LH/LHU picks the half with address bit 0",
+     "src/core/tp_ncore.sv", "assign ld_half = mar[1] ?", "assign ld_half = mar[0] ?", "isarand"),
+    ("isarand: a 4-bit shift step fills one zero",
+     "src/core/tp_ncore.sv", "{{4{sh_fill}}, mdr[31:4]}", "{{3{sh_fill}}, 1'b0, mdr[31:4]}", "isarand"),
 ]
 
 

@@ -9,6 +9,8 @@
 #   make unit       block-level checks: timing unit, register file, UART, GPIO
 #   make soc        system test: boots a program, checks trigger timing
 #   make isa        every RV32I instruction against Python-computed results
+#   make isarand    random RV32E programs against an independent Python model
+#                   (sw/mkrandisa.py), ISARAND_SEEDS="1 2 3" to choose seeds
 #   make stress     simultaneous capture, queue overflow, 2^32 rollover
 #   make wrap       system-level rollover: TWAIT across the wrap
 #   make unmapped   loads, stores and a jump where nothing answers: no hang
@@ -73,9 +75,9 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint
+.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint
 
-sim: unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency cpi adjust modes tour shared syncref syncdiff docs
+sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency cpi adjust modes tour shared syncref syncdiff docs
 	@echo ""
 	@echo "all testbenches finished — check for FAILED above"
 
@@ -125,6 +127,20 @@ soc: prog
 isa: prog
 	@sh iv.sh -g2012 -o tb_isa.vvp -s tb_isa $(RTL) qspi_model.sv tb_isa.sv
 	sh vv.sh tb_isa.vvp
+
+# Random programs: sw/mkrandisa.py writes 300 random RV32E instructions (ALU,
+# shifts, loads/stores of every width, forward branches and jumps), runs them
+# on its own Python instruction-set simulator and records every register and
+# 32 scratch words. The RTL runs the same program from the flash model.
+ISARAND_SEEDS ?= 1 2 3 4 5 6 7 8
+isarand:
+	@sh iv.sh -g2012 -o tb_isa.vvp -s tb_isa $(RTL) qspi_model.sv tb_isa.sv
+	@n=0; for s in $(ISARAND_SEEDS); do \
+	  python3 ../sw/mkrandisa.py $$s isarand_$$s.hex isarand_$$s.txt || exit 1; \
+	  sh vv.sh tb_isa.vvp +HEX=isarand_$$s.hex +EXP=isarand_$$s.txt > isarand_$$s.log 2>&1 \
+	    || { cat isarand_$$s.log; echo "*** isarand: seed $$s failed"; exit 1; }; \
+	  grep -E '^[0-9]+ checks' isarand_$$s.log | sed "s/^/  seed $$s: /"; n=$$((n+1)); \
+	done; echo "isarand: $$n seeds passed ($(ISARAND_SEEDS))"
 
 stress:
 	@sh iv.sh -g2012 -o tb_stress.vvp -s tb_stress $(RTL) tb_stress.sv
