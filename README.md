@@ -617,7 +617,7 @@ A minimal program (see `sw/mkhello.py` for the exact instruction stream the test
 #ifndef ONE_SECOND
 #define ONE_SECOND 50000000u                // timebase ticks per second at 50 MHz
 #endif
-void uart_putc(char c) { while (PERIPH[4] & 1); PERIPH[3] = c; }   // UART_STAT, UART_DATA
+void uart_putc(char c) { while (PERIPH[4] & 1) { } PERIPH[3] = c; }   // UART_STAT, UART_DATA
 int main(void) {
     // GPIO_SEL: 1 = the pin keeps its built-in function, 0 = it becomes GPIO.
     // Keep UART TX (uo_out[4]) and TRIG0 (uo_out[0]); uo_out[7] becomes a GPIO.
@@ -658,6 +658,15 @@ Two more libraries cover what you reach for first on any microcontroller:
   timing unit instead of SPI hardware; the RP2040-style `GPIO_SET`/`GPIO_CLR` registers make
   a software SPI short and race-free. Tested against a simulated W25Q128 flash, whose JEDEC ID
   it reads correctly (`sw/examples/spi_flash_id.c`).
+- **`tp_apps.h`**: two timing jobs ready to call. `tp_pulse_train(ch, start, period, high, n)`
+  drives n pulses on a trigger pin with every edge on its programmed tick (PWM, stepper steps,
+  camera strobes) and returns 0 if any fired late. `tp_measure_wave(ch, n, timeout, buf, &w)`
+  measures n periods of a square wave on any input pin from hardware timestamps: period, high
+  time and period spread, so frequency and duty cycle to the clock tick. Limits, measured with
+  `make apps` (2026-12-08): a pulse train keeps every edge on time down to a 143-tick period
+  (`TP_TRAIN_MIN_PERIOD` is 200), the meter keeps up with edges 335 ticks apart
+  (`TP_WAVE_MIN_HALF` is 400, a 62.5 kHz square wave at 50 MHz) and reports a lost edge, never a
+  wrong frequency, when the wave is faster. Header only: no logic added to the chip.
 
 Every build is checked by `sw/rv32e_check.py`, which decodes each instruction and refuses
 anything Tiqora doesn't implement — a multiply, a CSR access, a compressed instruction, a
@@ -748,6 +757,7 @@ read every line of, down to the transistors, with a timing unit most microcontro
 | `make wake` | the chip wakes the flash and RAM itself, from cold, warm and pre-set states | 14 |
 | `make c` | Clang-compiled C, run from flash and over the UART bootloader, output checked | 12 |
 | `make mcu` | the chip as a microcontroller: C from flash talks to a host over the UART both ways, reads and drives pins, fires a trigger on an exact tick, timestamps an input edge, uses RAM | 16 |
+| `make apps` | `sw/tp_apps.h` at the pins: a 1,000-tick wave measured to the tick (period, 30% duty, zero spread), 16-pulse trains on exact ticks at 600 ticks and at the documented minimum, a too-short train reported late, a too-fast wave reported as a lost edge | 20 |
 | `make reset` | a one-clock reset in the middle of work (a UART byte, a flash stream, a RAM write, an armed deadline, a trigger pulse, a queued event): pins back at power-up values, timing unit cleared, the chip boots again, then a full run | 45 |
 | `make act` | **the official RISC-V architecture tests** (riscv-arch-test, RV32E): signatures vs the golden model, run from RAM | **37 / 37** (main 3684851, 2026-10-27) |
 | `make bridge` | the demo-board bridge vs a simulated chip: jitter, ±2% clock error, counter wrap, the check word | 12 |
@@ -849,7 +859,7 @@ src/bus/       address decode, QSPI controller
 src/tp_soc.sv  the microcontroller;  tt_um_normansrule_tiqora.sv  pin wrapper
 src/config.json  hardening configuration
 sw/demoboard/  tpboot.py: program Tiqora through the demo board's USB-C port
-sw/            tiqora.h (timing), tp_io.h (UART/GPIO), tp_printf.h, tp_spi.h, crt0.S, link.ld, link_ram.ld,
+sw/            tiqora.h (timing), tp_io.h (UART/GPIO), tp_printf.h, tp_spi.h, tp_apps.h, crt0.S, link.ld, link_ram.ld,
                lib/rt.c, rv32e_check.py, tpload.py (UART loader), examples/, program generators
 test/          every testbench above
 fpga/basys3/   the Digilent Basys 3 build; rec_basys3.sv records a simulated run (make record)
