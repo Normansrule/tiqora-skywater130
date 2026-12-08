@@ -41,6 +41,7 @@ Each testbench ends with a line like `51 checks, 0 failures`, and `make sim` sto
 | wake | 14 | the chip wakes the flash and RAM from cold, warm and pre-set states |
 | c | 12 | a Clang-compiled C program from flash and via the bootloader |
 | mcu | 16 | the chip as a microcontroller: C from flash, a host on the UART, pins, trigger tick, capture timestamp, RAM |
+| apps | 20 | `sw/tp_apps.h` from flash, checked at the pins: the wave meter on a 1,000-tick, 30% wave (exact period, high time, zero spread) and at `TP_WAVE_MIN_HALF`; 16-pulse trains with every rising edge and width to the tick at 600 ticks and at `TP_TRAIN_MIN_PERIOD`; half that period reported late; a 60-tick wave reported as a lost edge. Both limits are read from the header, so the documented numbers are the tested ones; `make audit-mutants` has 5 mutants for it |
 | reset | 45 | a one-clock reset at six points mid-work (UART byte, flash stream in continuous-read mode, RAM write, armed deadline, trigger pulse, queued event): every pin at its power-up value one clock in, every pin back on its built-in function, the timing unit cleared, no stale trigger after release, a reboot to `ready`, then a full `mcu_e2e` run |
 | bridge | 12 | the demo-board bridge vs a simulated chip with jitter and clock error, and the boot check word |
 | printf | 23 | `tp_printf`, character for character against Python's `%` formatting |

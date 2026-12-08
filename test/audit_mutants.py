@@ -109,6 +109,22 @@ MUTANTS = [
      "src/core/tp_ncore.sv", "assign ld_half = mar[1] ?", "assign ld_half = mar[0] ?", "isarand"),
     ("isarand: a 4-bit shift step fills one zero",
      "src/core/tp_ncore.sv", "{{4{sh_fill}}, mdr[31:4]}", "{{3{sh_fill}}, 1'b0, mdr[31:4]}", "isarand"),
+    # sw/tp_apps.h at the pins (make apps): the chip's capture and trigger
+    # hardware, and the library's own error reporting.
+    ("apps: an event's edge-direction bit is inverted",
+     "src/sync/sync_capture.sv", "assign evt_rise = rise;", "assign evt_rise = ~rise;", "apps"),
+    ("apps: both-edge capture takes rising edges only",
+     "src/sync/sync_capture.sv", "assign evt      = en & (both ? (rise | falling)",
+     "assign evt      = en & (1'b0 ? (rise | falling)", "apps"),
+    ("apps: trigger pulse one tick long",
+     "src/sync/sync_compare.sv",
+     "if (fire)                        pulse_cnt[i] <= pw;",
+     "if (fire)                        pulse_cnt[i] <= pw + 1'b1;",
+     "apps"),
+    ("apps: tp_pulse_train ignores the LATE flag",
+     "sw/tp_apps.h", "return !TP_STAT_LATE(tp_stat());", "return 1;", "apps"),
+    ("apps: tp_wave_from_edges accepts two edges alike in a row",
+     "sw/tp_apps.h", "if (pol == prev_pol) return TP_WAVE_LOST;", "if (0) return TP_WAVE_LOST;", "apps"),
 ]
 
 

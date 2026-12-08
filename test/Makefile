@@ -75,9 +75,9 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint
+.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint
 
-sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency cpi adjust modes tour shared syncref syncdiff docs
+sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge printf spi readme latency cpi adjust modes tour shared syncref syncdiff docs
 	@echo ""
 	@echo "all testbenches finished — check for FAILED above"
 
@@ -263,6 +263,18 @@ mcu: mcu_flash.hex
 	@sh iv.sh -g2012 -o tb_mcu.vvp -s tb_mcu $(RTL) qspi_model.sv tb_mcu.sv
 	sh vv.sh tb_mcu.vvp
 
+# sw/tp_apps.h (pulse train, wave meter) at the pins. The bench takes
+# TP_TRAIN_MIN_PERIOD from the header, so the documented number is the one tested.
+APPS_SRCS = ../sw/crt0.S ../sw/lib/rt.c ../sw/examples/apps_demo.c
+TRAIN_MIN = $(shell sed -n 's/^\#define TP_TRAIN_MIN_PERIOD \([0-9]*\)u.*/\1/p' ../sw/tp_apps.h)
+WAVE_HALF = $(shell sed -n 's/^\#define TP_WAVE_MIN_HALF \([0-9]*\)u.*/\1/p' ../sw/tp_apps.h)
+apps_flash.elf: pytools $(APPS_SRCS) ../sw/link.ld ../sw/tiqora.h ../sw/tp_io.h ../sw/tp_apps.h
+	$(ZCC) $(CFLAGS_C) -T ../sw/link.ld -Wl,--gc-sections -o $@ $(APPS_SRCS)
+apps: apps_flash.hex
+	@test -n "$(TRAIN_MIN)" -a -n "$(WAVE_HALF)" || { echo "FAIL  TP_TRAIN_MIN_PERIOD or TP_WAVE_MIN_HALF not found in sw/tp_apps.h"; exit 1; }
+	@sh iv.sh -g2012 -DTRAIN_MIN=$(TRAIN_MIN) -DWAVE_HALF=$(WAVE_HALF) -o tb_apps.vvp -s tb_apps $(RTL) qspi_model.sv tb_apps.sv
+	sh vv.sh tb_apps.vvp
+
 c: c_flash.hex c_ram.hex
 	@sh iv.sh -g2012 -o tb_c.vvp -s tb_c $(RTL) qspi_model.sv tb_c.sv
 	sh vv.sh tb_c.vvp
@@ -352,6 +364,8 @@ spi:
 # every link, image, make target and script the docs mention must exist
 docs:
 	cd .. && python3 docs/tools/check_docs.py
+	cd .. && python3 docs/tools/build_explorer.py --check
+	cd .. && python3 docs/tools/build_explorer.py --mutants
 	cd .. && python3 docs/tools/progress.py --check
 	cd .. && python3 docs/tools/check_site.py
 	cd .. && python3 docs/tools/die_map.py --check
