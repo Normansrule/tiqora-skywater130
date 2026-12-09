@@ -13,7 +13,7 @@
 int main(void) {
     UART_DIV = BAUD_DIV;
     pins_use_gpio(0xEF);
-    uint32_t lo = 0xFFFFFFFFu, hi = 0, seen = 0;
+    uint32_t lo = 0xFFFFFFFFu, hi = 0;
     uint32_t t0 = tp_time();
     for (uint32_t i = 0; i < 16; i++) {
         uint32_t deadline = t0 + 20000u * (i + 1) + (i & 7u);   // every phase, twice
@@ -21,7 +21,6 @@ int main(void) {
         uint32_t late = tp_time() - deadline;
         if (late < lo) lo = late;
         if (late > hi) hi = late;
-        seen |= 1u << (late & 31u);
     }
     tp_printf("wake latency over 16 deadlines on all 8 phases: min %u, max %u clocks\n", lo, hi);
     uart_flush();

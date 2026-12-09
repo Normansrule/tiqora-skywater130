@@ -174,6 +174,8 @@ Clock cycles of the 50 MHz design clock (one timebase tick each), measured in RT
 | A capture pin's edge is stamped with the tick it arrived in plus 2 (the two synchroniser flip-flops) | ![measured](images/badges/measured.svg) (blueprint 58c97dc, 2026-11-28, `make -C test mcu`) |
 | Edges on several channels in the same clock share one timestamp and leave the queue in channel order (checked with a depth-8 queue; the chip's queue holds 2 and further events set OVF) | ![measured](images/badges/measured.svg) (blueprint 58c97dc, 2026-11-28, `make -C test stress`) |
 | Software parked on a deadline (`TWAIT`) resumes 10 to 17 clocks after it, depending on the register-rotation phase; the pin itself is exact | ![measured](images/badges/measured.svg) (blueprint 58c97dc, 2026-11-28, `make -C test latency`) |
+| `sw/tp_apps.h` pulse trains (`tp_pulse_train`) keep every edge on its programmed tick down to a 143-tick period, late at 142 (16 pulses, from flash, Clang build; the GCC build also passes `make apps`, see `make gcc`); the header's `TP_TRAIN_MIN_PERIOD` is 200, and `make apps` checks every rising edge and width at that period and that half of it reports LATE | ![measured](images/badges/measured.svg) (v21 e104968, 2026-12-08, `make -C test apps`) |
+| `tp_measure_wave` measures a square wave's period and high time to the tick from hardware timestamps while edges are at least 335 ticks apart (330 loses one, reported as `TP_WAVE_LOST`); `TP_WAVE_MIN_HALF` is 400, a 62.5 kHz square wave at 50 MHz | ![measured](images/badges/measured.svg) (v21 e104968, 2026-12-08, `make -C test apps`) |
 | Deadlines are wrap-safe: one armed 32 ticks ahead through the 2^32 wrap neither fires early nor is missed | ![measured](images/badges/measured.svg) (blueprint 58c97dc, 2026-11-28, `make -C test stress`) |
 | A deadline already passed when armed fires at once and sets the sticky LATE bit (STAT bit 7) | ![measured](images/badges/measured.svg) (blueprint 58c97dc, 2026-11-28, `make -C test stress`) |
 | Stepping the timebase (`TADJ`) forward past an armed deadline fires it once at the step; backward before one delays it, and it fires once | ![measured](images/badges/measured.svg) (blueprint 58c97dc, 2026-11-28, `make -C test adjust`) |
@@ -227,9 +229,11 @@ The README's manufacturing-facts table, verbatim (each row's source is in `docs/
 - `src/sync/sync_unit.sv`
 - `src/tp_pkg.sv`
 - `src/tp_soc.sv`
+- `sw/tp_apps.h`
 - `syn/formal/mutants.py`
 - `syn/formal/run.sh`
 - `test/Makefile`
+- `test/tb_apps.sv`
 - `test/tb_boot.sv`
 - `test/tb_mcu.sv`
 - `test/tb_modes.sv`

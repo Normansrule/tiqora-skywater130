@@ -346,6 +346,11 @@ gcc:
 	  print('  %s  GNU build passes rv32e_check' % ('ok  ' if 'all runnable on Tiqora' in open('gcc_gnu.txt').read() else 'FAIL')); \
 	  print('  %s  GNU and Zig builds print the same %d lines' % ('ok  ' if ok else 'FAIL', len(z))); \
 	  bad=(not ok)+('all runnable on Tiqora' not in open('gcc_gnu.txt').read()); print('2 checks, %d failures' % bad); sys.exit(1 if bad else 0)"
+	@# sw/tp_apps.h's documented limits hold for GNU's code too (make apps, GNU-built).
+	@rm -f apps_flash.elf apps_flash.hex
+	@$(MAKE) -s apps ZCC="$(GNU_CROSS)gcc $(GNU_ARCH) -nostdlib" ZOBJ=$(GNU_CROSS)objcopy > gcc_apps.txt 2>&1; s=$$?; rm -f apps_flash.elf apps_flash.hex; \
+	  if [ $$s -eq 0 ] && grep -q 'APPS TEST PASSED' gcc_apps.txt; then echo "  ok    GNU-built make apps: $$(grep -E '^[0-9]+ checks' gcc_apps.txt)"; \
+	  else cat gcc_apps.txt; echo "  FAIL  GNU-built make apps"; exit 1; fi
 
 # tp_printf, checked character for character against Python's % operator
 printf:

@@ -204,6 +204,46 @@
           ]
         },
         {
+          "text": "`sw/tp_apps.h` pulse trains (`tp_pulse_train`) keep every edge on its programmed tick down to a 143-tick period, late at 142 (16 pulses, from flash, Clang build; the GCC build also passes `make apps`, see `make gcc`); the header's `TP_TRAIN_MIN_PERIOD` is 200, and `make apps` checks every rising edge and width at that period and that half of it reports LATE",
+          "label": "measured",
+          "version": "v21 e104968, 2026-12-08",
+          "command": "make -C test apps",
+          "verify": [
+            {
+              "file": "sw/tp_apps.h",
+              "pattern": "^#define TP_TRAIN_MIN_PERIOD 200u$"
+            },
+            {
+              "file": "test/tb_apps.sv",
+              "pattern": "\"on time at the documented minimum period\""
+            },
+            {
+              "file": "test/tb_apps.sv",
+              "pattern": "\"too short a period is reported late \\(STAT LATE\\)\""
+            }
+          ]
+        },
+        {
+          "text": "`tp_measure_wave` measures a square wave's period and high time to the tick from hardware timestamps while edges are at least 335 ticks apart (330 loses one, reported as `TP_WAVE_LOST`); `TP_WAVE_MIN_HALF` is 400, a 62.5 kHz square wave at 50 MHz",
+          "label": "measured",
+          "version": "v21 e104968, 2026-12-08",
+          "command": "make -C test apps",
+          "verify": [
+            {
+              "file": "sw/tp_apps.h",
+              "pattern": "^#define TP_WAVE_MIN_HALF 400u$"
+            },
+            {
+              "file": "test/tb_apps.sv",
+              "pattern": "\"keeps up at the documented minimum \\(TP_WAVE_OK\\)\""
+            },
+            {
+              "file": "test/tb_apps.sv",
+              "pattern": "\"reports a lost edge \\(TP_WAVE_LOST\\), not a wrong frequency\""
+            }
+          ]
+        },
+        {
           "text": "Deadlines are wrap-safe: one armed 32 ticks ahead through the 2^32 wrap neither fires early nor is missed",
           "label": "measured",
           "version": "blueprint 58c97dc, 2026-11-28",
