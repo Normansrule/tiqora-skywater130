@@ -44,7 +44,7 @@ jobs:
       # zero tool warnings, and the C self-test from a stock GNU toolchain.
       - name: Self-checking suites, lint and the GNU toolchain build
         shell: bash
-        run: make -C test sim lint warnings gcc
+        run: make -C test sim lint warnings gcc basys3-qualify
 
       # The same benches under Verilator with line and toggle coverage of
       # src/; fails under the measured floors (test/Makefile, coverage).

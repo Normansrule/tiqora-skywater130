@@ -75,7 +75,7 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint
+.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify
 
 sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge printf spi readme latency cpi adjust modes tour shared syncref syncdiff docs
 	@echo ""
@@ -523,6 +523,12 @@ coverage:
 
 audit-mutants:
 	python3 audit_mutants.py
+
+# Board qualification (fpga/basys3/qualify.py): the checker against a
+# simulated board, good and broken, then basys3_qualify.c on the whole
+# simulated board, driven the way the checker drives a real one.
+basys3-qualify:
+	$(MAKE) -C ../fpga/basys3 --no-print-directory qualify-selftest sim-qualify
 
 syncref:
 	python3 sync_model.py --suite

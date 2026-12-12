@@ -125,6 +125,22 @@ MUTANTS = [
      "sw/tp_apps.h", "return !TP_STAT_LATE(tp_stat());", "return 1;", "apps"),
     ("apps: tp_wave_from_edges accepts two edges alike in a row",
      "sw/tp_apps.h", "if (pol == prev_pol) return TP_WAVE_LOST;", "if (0) return TP_WAVE_LOST;", "apps"),
+    # Board qualification (make basys3-qualify): the program on the simulated
+    # board, and the host checker against its simulated board.
+    ("qualify: the train fires four pulses, not five",
+     "sw/examples/basys3_qualify.c", "tp_pulse_train(0, tp_time() + 2000u, 1000u, 100u, 5u)",
+     "tp_pulse_train(0, tp_time() + 2000u, 1000u, 100u, 4u)", "basys3-qualify"),
+    ("qualify: 't' answers with half the timebase (a clock off by two)",
+     "sw/examples/basys3_qualify.c", 'tp_printf("t %u\\n", (unsigned)now);',
+     'tp_printf("t %u\\n", (unsigned)(now >> 1));', "basys3-qualify"),
+    ("qualify: the RAM pattern is never written (the read-back must notice)",
+     "sw/examples/basys3_qualify.c", "RAM_TEST[i] = 0x9E3779B9u * (i + 1u);",
+     "RAM_TEST[i] = 0u;", "basys3-qualify"),
+    ("qualify: the checker accepts any board clock",
+     "fpga/basys3/qualify.py", "ok = abs(rate / CLOCK_HZ - 1) <= tol", "ok = True", "basys3-qualify"),
+    ("qualify: the checker accepts any transcript that starts right",
+     "fpga/basys3/qualify.py", "same = transcript == QUAL_EXPECT",
+     'same = transcript.startswith("QUAL 1")', "basys3-qualify"),
 ]
 
 

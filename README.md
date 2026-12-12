@@ -138,17 +138,18 @@ Where Tiqora stands on the way to silicon. Every ✅ and 🔄 below names the ve
 |---|---|---|---|---|
 | **FPGA simulation** | `██████████` 3/3 | core and SoC RTL suites | ✅ | 495 checks in 18 suites, plus 6 cocotb tests; measured (main 3684851, 2026-10-27, `make -C test sim`) |
 |  |  | official RISC-V tests (RV32E) | ✅ | 37/37; measured (main 3684851, 2026-10-27, `make -C test act`) |
-|  |  | whole Basys 3 design in simulation | ✅ | 26 checks across 4 programs; measured (main 3684851, 2026-10-27, `make -C fpga/basys3 sim`) |
+|  |  | whole Basys 3 design in simulation | ✅ | 33 checks across 5 programs; measured (v23, 2026-12-12, `make -C fpga/basys3 sim`) |
 | **CPU / GPU / TPU modes** | `██████░░░░` 3/5 | Python model, directed, random and mutant tests | ✅ | 230 checks, seeds 1 to 6; 8 of 8 mutants caught; measured (v20 modes, 2026-10-18, `make -C test modes SEED=1`) |
 |  |  | Tiny Tapeout tile unchanged with the modes off | ✅ | gate netlist byte-identical, 6047 cells; measured (v20 modes, 2026-10-18, `bash syn/tile_identity.sh v20`) |
 |  |  | CPU, GPU, TPU, CPU program at the Basys 3 pins (simulated) | ✅ | 9 checks; 25 printed lines match sw/modes_model.py; measured (v20 modes, 2026-10-18, `make -C fpga/basys3 sim-modes`) |
-|  |  | the same program on a real Basys 3 | ⬜ | next: make bit && make prog in fpga/basys3, then read the USB serial port |
+|  |  | the same program on a real Basys 3 | ⬜ | next: load build/qualify/tiqora_basys3_qualify.bit, run python3 fpga/basys3/qualify.py -p PORT, then make bit && make prog with modes_demo |
 |  |  | full sky130 chip with the modes | ⬜ | next: 71,134 µm² of cells (MODES=1 bash syn/area_sky130.sh, main 3684851, 2026-10-27), 62% of the 3x2 die; never tried in layout |
-| **Basys 3 board** | `██████░░░░` 3/5 | bitstream from the open flow | ✅ | Yosys + nextpnr-xilinx + prjxray bitstream; measured (v20, 2026-10-18, `make -C fpga/basys3 bit-open`) |
+| **Basys 3 board** | `███████░░░` 4/6 | bitstream from the open flow | ✅ | Yosys + nextpnr-xilinx + prjxray bitstream; clk50 102.49 MHz, PASS at 50 MHz; measured (v23, 2026-12-12, `make -C fpga/basys3 bit-open`) |
 |  |  | gate netlist of the bitstream at the pins | ✅ | 4/4; measured (v20, 2026-10-18, `make -C fpga/basys3 netlist`) |
 |  |  | CPU, GPU, TPU demo on the bitstream's gate netlist | ✅ | 4/4; every serial character matches sw/modes_model.py; measured (v20 modes, Yosys 0.70, 2026-10-18, `make -C fpga/basys3 netlist-modes`) |
+|  |  | qualification bitstream and its checker | ✅ | bitstream built, clk50 PASS at 50 MHz; qualify.py self-test 8/8 and the program on the simulated board 7/7 (make -C test basys3-qualify); measured (v23, 2026-12-12, `make -C fpga/basys3 bit-open-qualify`) |
 |  |  | Vivado bitstream | ⬜ | next: make bit in fpga/basys3 on a machine with Vivado |
-|  |  | running on a real board | ⬜ | next: make prog in fpga/basys3, then check the LEDs and the serial port |
+|  |  | running on a real board | ⬜ | next: load build/qualify/tiqora_basys3_qualify.bit and run python3 fpga/basys3/qualify.py -p PORT; it writes qualify_report.md |
 | **Tiny Tapeout GDS and pre-flight** | `██████████` 3/3 | cell area after synthesis, before placement | ✅ | 50,965 µm², 1191 flip-flops: 44% of 3x2, with the cells this design's flow excludes (src/synth_exclude.cells) removed; measured (main 3684851, Yosys 0.33, 2026-10-27, `make -C test area`) |
 |  |  | place and route at 3x2 | ✅ | GDS at 3x2, placement density 50: the flow reports DRC, LVS and antenna passed; cocotb passes on the routed netlist; measured (main 3684851, LibreLane 3.0.14, `GitHub run 40431523830: gds and gl_test`) |
 |  |  | Tiny Tapeout pre-flight | ✅ | pass; measured (main 3684851, `GitHub run 40431523830: precheck`) |
@@ -578,9 +579,15 @@ with the bootloader exactly as on the chip:
 
 ```bash
 cd fpga/basys3
-make sim          # simulate the whole board first: three runs, all checked
+make sim          # simulate the whole board first: five runs, all checked
 make bit && make prog                 # Vivado: build and load
 ```
+
+On a new board, qualify it first: load `build/qualify/tiqora_basys3_qualify.bit` (from
+`make bit-open-qualify`, no Vivado needed) and run `python3 qualify.py -p PORT`. It checks C start-up,
+external RAM, the event queue, a deadline train and the board clock against the transcript the
+simulation is held to, and writes `qualify_report.md`
+([how](fpga/basys3/README.md#qualify-your-board-in-one-command)).
 
 Then a terminal at 115,200 baud shows the demo: buttons timestamped to the 20 ns tick, LED 0
 blinking from the timebase, and an echo. With the real QSPI Pmod on port JA, `make bit PMOD=1`
@@ -761,7 +768,8 @@ read every line of, down to the transistors, with a timing unit most microcontro
 | `make reset` | a one-clock reset in the middle of work (a UART byte, a flash stream, a RAM write, an armed deadline, a trigger pulse, a queued event): pins back at power-up values, timing unit cleared, the chip boots again, then a full run | 45 |
 | `make act` | **the official RISC-V architecture tests** (riscv-arch-test, RV32E): signatures vs the golden model, run from RAM | **37 / 37** (main 3684851, 2026-10-27) |
 | `make bridge` | the demo-board bridge vs a simulated chip: jitter, ±2% clock error, counter wrap, the check word | 12 |
-| `make -C ../fpga/basys3 sim` | the whole Basys 3 design at 100 MHz: C from emulated flash, the bootloader over USB serial, the button demo | 26 |
+| `make -C ../fpga/basys3 sim` | the whole Basys 3 design at 100 MHz: C from emulated flash, the bootloader over USB serial, the button demo, the CPU/GPU/TPU program, the board qualification program driven as `qualify.py` drives a board | 33 |
+| `make basys3-qualify` | `qualify.py` against a simulated board, good and broken in seven ways, then `make sim-qualify` | 8 + 7 |
 | `make printf` | `tp_printf` against Python's `%` formatting, 23 cases | 23 |
 | `make spi` | software SPI reads a simulated W25Q128's JEDEC ID | 2 |
 | `make readme` | this README's minimal program, compiled verbatim, from flash and RAM: one 8-tick pulse at the TRIG0 pin, the greeting, the GPIO toggle | 10 |

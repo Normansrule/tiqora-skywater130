@@ -29,9 +29,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "main 3684851, 2026-10-27",
+            "version": "v23, 2026-12-12",
             "command": "make -C fpga/basys3 sim",
-            "result": "26 checks across 4 programs"
+            "result": "33 checks across 5 programs"
           }
         }
       ]
@@ -72,7 +72,7 @@
         {
           "step": "the same program on a real Basys 3",
           "state": "todo",
-          "next": "make bit && make prog in fpga/basys3, then read the USB serial port"
+          "next": "load build/qualify/tiqora_basys3_qualify.bit, run python3 fpga/basys3/qualify.py -p PORT, then make bit && make prog with modes_demo"
         },
         {
           "step": "full sky130 chip with the modes",
@@ -89,9 +89,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "v20, 2026-10-18",
+            "version": "v23, 2026-12-12",
             "command": "make -C fpga/basys3 bit-open",
-            "result": "Yosys + nextpnr-xilinx + prjxray bitstream"
+            "result": "Yosys + nextpnr-xilinx + prjxray bitstream; clk50 102.49 MHz, PASS at 50 MHz"
           }
         },
         {
@@ -115,6 +115,16 @@
           }
         },
         {
+          "step": "qualification bitstream and its checker",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v23, 2026-12-12",
+            "command": "make -C fpga/basys3 bit-open-qualify",
+            "result": "bitstream built, clk50 PASS at 50 MHz; qualify.py self-test 8/8 and the program on the simulated board 7/7 (make -C test basys3-qualify)"
+          }
+        },
+        {
           "step": "Vivado bitstream",
           "state": "todo",
           "next": "make bit in fpga/basys3 on a machine with Vivado"
@@ -122,7 +132,7 @@
         {
           "step": "running on a real board",
           "state": "todo",
-          "next": "make prog in fpga/basys3, then check the LEDs and the serial port"
+          "next": "load build/qualify/tiqora_basys3_qualify.bit and run python3 fpga/basys3/qualify.py -p PORT; it writes qualify_report.md"
         }
       ]
     },

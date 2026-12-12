@@ -1,6 +1,6 @@
 // tb_basys3.sv — the whole Basys 3 design, simulated as the board runs it:
 // 100 MHz oscillator, switches, buttons, the USB serial pins, and the QSPI
-// memory emulated in block RAM. Three modes (+MODE=...):
+// memory emulated in block RAM. Modes (+MODE=...):
 //   selftest  the C self-test from emulated flash; its data and stack live
 //             in emulated RAM A. Every printed character is checked.
 //   boot      switch 7 up through reset: the bootloader prints TP>, the same
@@ -8,6 +8,8 @@
 //             runs there. Every printed character is checked.
 //   demo      basys3_demo.c: banner, a clean BTNL press and release, a
 //             bouncing BTNR press that must be reported once, and an echo.
+//   qualify   basys3_qualify.c, driven the way fpga/basys3/qualify.py drives
+//             the real board: the 'q' transcript must equal qualify.py's.
 //   modes     modes_demo.c: CPU -> GPU -> TPU -> CPU in one program. Checked
 //             here at the pins (HALT and ILLEGAL LEDs, the program's own
 //             accelerator-vs-C comparison); the transcript goes to
@@ -83,6 +85,8 @@ module tb_basys3;
               show; chk(got == SELFTEST, "every character the program printed matches"); end
     endtask
 
+    integer cyc50 = 0;
+    always @(posedge dut.clk50) cyc50 = cyc50 + 1;
     integer trig0_rises = 0;
     always @(posedge led[0]) if (dut.rst_n === 1'b1) trig0_rises = trig0_rises + 1;
 
@@ -133,6 +137,35 @@ module tb_basys3;
             fd = $fopen("modes_uart.txt", "w");
             for (int i = 0; i < rx_n && i < 4096; i++) $fwrite(fd, "%c", rx_buf[i]);
             $fclose(fd);
+        end else if (mode == "qualify") begin : qual
+            // basys3_qualify.c driven as fpga/basys3/qualify.py drives the board.
+            // +EXPECT= names the transcript qualify.py --expect writes.
+            string want, got, fn; integer fd, c, ta, tb2, ca, cb2; reg [7:0] cb;
+            want = "";
+            if (!$value$plusargs("EXPECT=%s", fn)) fn = "qual_expect.txt";
+            fd = $fopen(fn, "r");
+            chk(fd != 0, "the expected transcript file opens");
+            if (fd != 0) begin c = $fgetc(fd); while (c != -1) begin cb = c; want = {want, string'(cb)}; c = $fgetc(fd); end $fclose(fd); end
+            wait_for("QUAL ready\n", 600000);
+            chk(printed("QUAL ready\n"), "the program announces itself before the host speaks");
+            rx_n = 0; send("t", PROG_DIV); wait_for("\n", 100000);
+            chk(rx_n > 2 && rx_buf[0] == 8'h74 && rx_buf[1] == 8'h20, "'t' answers with the timebase");
+            rx_n = 0; send("q", PROG_DIV); wait_for("done\n", 3000000);
+            got = ""; for (int i = 0; i < rx_n && i < 4096; i++) got = {got, string'(rx_buf[i])};
+            show;
+            chk(got == want, "every character of the 'q' transcript matches qualify.py's");
+            chk(trig0_rises == 5, "LED 0 (TRIG0 pin) pulsed exactly five times for the train");
+            // two 't' readings 200,000 chip clocks apart, as the host's clock check
+            // does: the board's answer is compared with the clocks between the sends
+            rx_n = 0; send("t", PROG_DIV); ca = cyc50; wait_for("\n", 100000);
+            ta = 0; for (int i = 2; i < rx_n && rx_buf[i] != 8'h0a; i++) ta = ta * 10 + (rx_buf[i] - 8'd48);
+            while (cyc50 - ca < 200000) @(posedge dut.clk50);
+            rx_n = 0; send("t", PROG_DIV); cb2 = cyc50; wait_for("\n", 100000);
+            tb2 = 0; for (int i = 2; i < rx_n && rx_buf[i] != 8'h0a; i++) tb2 = tb2 * 10 + (rx_buf[i] - 8'd48);
+            $display("        t readings %0d and %0d: %0d ticks apart, sent %0d clocks apart", ta, tb2, tb2 - ta, cb2 - ca);
+            chk(tb2 - ta >= cb2 - ca - 1000 && tb2 - ta <= cb2 - ca + 1000, "two 't' readings are the clocks between the sends apart (within one polling loop, 1000)");
+            rx_n = 0; send("x", PROG_DIV); wait_for("\n", 100000);
+            chk(printed("? 78\n"), "an unknown command byte is answered with its hex");
         end else begin
             wait_for("type something.\n", 600000);
             chk(printed("Tiqora on Basys 3"), "demo banner on the USB serial port");
