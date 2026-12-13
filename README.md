@@ -144,10 +144,11 @@ Where Tiqora stands on the way to silicon. Every ✅ and 🔄 below names the ve
 |  |  | CPU, GPU, TPU, CPU program at the Basys 3 pins (simulated) | ✅ | 9 checks; 25 printed lines match sw/modes_model.py; measured (v20 modes, 2026-10-18, `make -C fpga/basys3 sim-modes`) |
 |  |  | the same program on a real Basys 3 | ⬜ | next: load build/qualify/tiqora_basys3_qualify.bit, run python3 fpga/basys3/qualify.py -p PORT, then make bit && make prog with modes_demo |
 |  |  | full sky130 chip with the modes | ⬜ | next: 71,134 µm² of cells (MODES=1 bash syn/area_sky130.sh, main 3684851, 2026-10-27), 62% of the 3x2 die; never tried in layout |
-| **Basys 3 board** | `███████░░░` 4/6 | bitstream from the open flow | ✅ | Yosys + nextpnr-xilinx + prjxray bitstream; clk50 102.49 MHz, PASS at 50 MHz; measured (v23, 2026-12-12, `make -C fpga/basys3 bit-open`) |
+| **Basys 3 board** | `███████░░░` 5/7 | bitstream from the open flow | ✅ | Yosys + nextpnr-xilinx + prjxray bitstream; clk50 102.49 MHz, PASS at 50 MHz; measured (v23, 2026-12-12, `make -C fpga/basys3 bit-open`) |
 |  |  | gate netlist of the bitstream at the pins | ✅ | 4/4; measured (v20, 2026-10-18, `make -C fpga/basys3 netlist`) |
 |  |  | CPU, GPU, TPU demo on the bitstream's gate netlist | ✅ | 4/4; every serial character matches sw/modes_model.py; measured (v20 modes, Yosys 0.70, 2026-10-18, `make -C fpga/basys3 netlist-modes`) |
 |  |  | qualification bitstream and its checker | ✅ | bitstream built, clk50 PASS at 50 MHz; qualify.py self-test 8/8 and the program on the simulated board 7/7 (make -C test basys3-qualify); measured (v23, 2026-12-12, `make -C fpga/basys3 bit-open-qualify`) |
+|  |  | qualification program on the bitstream's netlist | ✅ | 7/7 at the board pins: transcript exact, 5 TRIG0 pulses, 50 MHz timebase (Yosys 0.71); measured (v24, 2026-12-13, `make -C fpga/basys3 netlist-qualify`) |
 |  |  | Vivado bitstream | ⬜ | next: make bit in fpga/basys3 on a machine with Vivado |
 |  |  | running on a real board | ⬜ | next: load build/qualify/tiqora_basys3_qualify.bit and run python3 fpga/basys3/qualify.py -p PORT; it writes qualify_report.md |
 | **Tiny Tapeout GDS and pre-flight** | `██████████` 3/3 | cell area after synthesis, before placement | ✅ | 50,965 µm², 1191 flip-flops: 44% of 3x2, with the cells this design's flow excludes (src/synth_exclude.cells) removed; measured (main 3684851, Yosys 0.33, 2026-10-27, `make -C test area`) |

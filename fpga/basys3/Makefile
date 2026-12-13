@@ -11,6 +11,7 @@
 #   make sim-qualify    the board qualification program, driven as qualify.py drives a real board
 #   make qualify-selftest  qualify.py against a simulated board, good and broken (no hardware)
 #   make bit-open-qualify  the qualification bitstream, open flow (build/qualify)
+#   make netlist-qualify   the qualification program on the synthesized netlist, board pins only
 #
 #   PROG=../../sw/examples/basys3_demo.c   the program for `make image`
 #   PMOD=1                                 use the real QSPI Pmod on JA instead of the emulator
@@ -40,7 +41,7 @@ TOBYTES = python3 -c "import sys; d=open(sys.argv[1],'rb').read(); assert len(d)
 TOWORDS = python3 -c "import sys; d=open(sys.argv[1],'rb').read(); d+=b'\0'*((-len(d))%4); open(sys.argv[2],'w').write('\n'.join('%08x'%int.from_bytes(d[i:i+4],'little') for i in range(0,len(d),4))+'\n')"
 
 .PHONY: sim-modes netlist-modes sim image bit prog resources clean bit-open netlist record \
-        sim-qualify qualify-selftest bit-open-qualify
+        sim-qualify qualify-selftest bit-open-qualify netlist-qualify
 image:
 	$(ZCC) $(CF) -T $(ROOT)/sw/link.ld -Wl,--gc-sections -o flash.elf $(LIBS) $(PROG)
 	python3 $(ROOT)/sw/rv32e_check.py --modes flash.elf
@@ -172,6 +173,23 @@ netlist:
 	@sh $(ROOT)/test/iv.sh -g2012 -o build/netlist/gls.vvp -s tb_pins -s glbl open/tb_pins.sv build/netlist/netlist_hw.v \
 	    build/netlist/cells_sim.v build/netlist/cells_xtra.v $(UNISIMS)/unisims/RAMB18E1.v $(UNISIMS)/unisims/RAMB36E1.v $(UNISIMS)/glbl.v
 	vvp -n build/netlist/gls.vvp
+
+# The board qualification program on the same netlist, at the board pins,
+# driven the way qualify.py drives a real board (open/tb_pins_qualify.sv).
+netlist-qualify:
+	mkdir -p build/netlist_qualify
+	$(ZCC) $(CF) -DBAUD_DIV=8 -DHALF_SECOND=40000u -T $(ROOT)/sw/link.ld -Wl,--gc-sections -o build/netlist_qualify/q.elf $(LIBS) $(ROOT)/sw/examples/basys3_qualify.c
+	python3 $(ROOT)/sw/rv32e_check.py --modes build/netlist_qualify/q.elf
+	$(ZOBJ) -O binary build/netlist_qualify/q.elf build/netlist_qualify/q.bin && $(TOBYTES) build/netlist_qualify/q.bin build/netlist_qualify/flash.mem
+	python3 qualify.py --expect > build/netlist_qualify/expect.txt
+	{ echo 'read_verilog -sv -DSYNTHESIS $(DEFS) $(ABS)'; cat open/map.ys; echo 'write_verilog -noattr netlist.v'; } > build/netlist_qualify/sim.ys
+	cd build/netlist_qualify && $(YOSYS) -q -l synth.log sim.ys > /dev/null
+	python3 open/xfix.py build/netlist_qualify/netlist.v build/netlist_qualify/netlist_hw.v
+	python3 open/strip_cells.py $(YSHARE)/xilinx/cells_sim.v build/netlist_qualify/cells_sim.v RAMB18E1 RAMB36E1
+	python3 open/strip_cells.py $(YSHARE)/xilinx/cells_xtra.v build/netlist_qualify/cells_xtra.v RAMB18E1 RAMB36E1
+	@sh $(ROOT)/test/iv.sh -g2012 -o build/netlist_qualify/gls.vvp -s tb_pins_qualify -s glbl open/tb_pins_qualify.sv build/netlist_qualify/netlist_hw.v \
+	    build/netlist_qualify/cells_sim.v build/netlist_qualify/cells_xtra.v $(UNISIMS)/unisims/RAMB18E1.v $(UNISIMS)/unisims/RAMB36E1.v $(UNISIMS)/glbl.v
+	vvp -n build/netlist_qualify/gls.vvp +EXPECT=build/netlist_qualify/expect.txt
 
 # The CPU -> GPU -> TPU -> CPU demo on the same netlist, at the board pins.
 # The expected transcript comes from sw/modes_model.py, not from the RTL.

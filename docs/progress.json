@@ -125,6 +125,16 @@
           }
         },
         {
+          "step": "qualification program on the bitstream's netlist",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v24, 2026-12-13",
+            "command": "make -C fpga/basys3 netlist-qualify",
+            "result": "7/7 at the board pins: transcript exact, 5 TRIG0 pulses, 50 MHz timebase (Yosys 0.71)"
+          }
+        },
+        {
           "step": "Vivado bitstream",
           "state": "todo",
           "next": "make bit in fpga/basys3 on a machine with Vivado"
