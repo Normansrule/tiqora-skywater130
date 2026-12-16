@@ -24,6 +24,33 @@ in an administrator PowerShell, `usbipd list`, then `usbipd bind --busid <id>` o
 
 That's all. A separate USB-to-UART adapter is optional (see "Full speed" below).
 
+## 0. One command: the bring-up ladder
+
+`tpboot.bringup()` does the whole of this page on its own and stops at the first step that fails,
+with that step's likely cause. Build the qualification program for the demo board's clock and copy
+both files over:
+
+```bash
+make -C sw demoboard                      # writes sw/qualify_demoboard.bin
+mpremote cp sw/demoboard/tpboot.py :tpboot.py
+mpremote cp sw/qualify_demoboard.bin :qualify.bin
+mpremote exec "import tpboot; tpboot.bringup('qualify.bin')"
+```
+
+| Rung | What it watches | Passing proves |
+|---|---|---|
+| 1 pins | TX, HALT, ILLEGAL, clocked and held in reset | the right project is selected, powered and in reset |
+| 2 bootrom | the boot ROM's `TP>` prompt | clock and the chip-to-board serial path |
+| 3 clock | the HEARTBEAT period (bit 23 of the timebase) | the chip runs within 1% of the requested clock |
+| 4 load | the byte sum and `K` after the program is sent | board-to-chip serial and QSPI RAM writes |
+| 5 program | the `q` transcript, against `fpga/basys3/qualify.py --expect` | C start-up, multiply and divide, RAM, Xpulse wait, the event queue, a pulse train |
+| 6 timebase | two `t` readings, against the board's microsecond counter | the timing unit counts true time |
+
+It ends with `BRING-UP PASSED: 6 of 6 rungs passed`, or names the rung it stopped at, the rungs it
+skipped and the likely cause. The same ladder runs, good and with a fault at each rung, against a
+simulated demo board (`make -C test bridge`), and the same program through the boot ROM at the RTL's
+pins (`make -C test demoboard`). Neither is a measurement on silicon: there is no chip yet.
+
 ## 1. First power-up: is it alive?
 
 Select `tt_um_normansrule_tiqora` in the Tiny Tapeout Commander (or from the demo board's

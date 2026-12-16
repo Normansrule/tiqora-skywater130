@@ -141,6 +141,25 @@ MUTANTS = [
     ("qualify: the checker accepts any transcript that starts right",
      "fpga/basys3/qualify.py", "same = transcript == QUAL_EXPECT",
      'same = transcript.startswith("QUAL 1")', "basys3-qualify"),
+    # Silicon bring-up ladder: tpboot.py's ladder against its simulated demo
+    # board (make bridge), and the program loaded through the boot ROM at the
+    # pins (make demoboard).
+    ("bringup: the RAM program fires four TRIG0 pulses, not five (counted at the pin)",
+     "sw/examples/basys3_qualify.c", "tp_pulse_train(0, tp_time() + 2000u, 1000u, 100u, 5u)",
+     "tp_pulse_train(0, tp_time() + 2000u, 1000u, 100u, 4u)", "demoboard"),
+    ("bringup: the program moves the UART off the boot ROM's divider",
+     "sw/examples/basys3_qualify.c", "UART_DIV = BAUD_DIV;", "UART_DIV = BAUD_DIV + 4u;", "demoboard"),
+    ("bringup: tpboot.py's expected transcript drifts from qualify.py's",
+     "sw/demoboard/tpboot.py", '    "fib 144\\n"', '    "fib 145\\n"', "bridge"),
+    ("bringup: the clock rung accepts any clock",
+     "sw/demoboard/tpboot.py", "CLOCK_TOL = 0.01", "CLOCK_TOL = 1.0", "bridge"),
+    ("bringup: the ladder climbs on past a failed pins rung",
+     "sw/demoboard/tpboot.py", """"TX %d, HALT %d, ILLEGAL %d (want 1, 0, 0)" % (tx, halt, illegal)):
+        return results""", """"TX %d, HALT %d, ILLEGAL %d (want 1, 0, 0)" % (tx, halt, illegal)):
+        pass""", "bridge"),
+    ("bringup: the program rung accepts any transcript that starts right",
+     "sw/demoboard/tpboot.py", 'if not rung("program", transcript == QUAL_EXPECT,',
+     'if not rung("program", transcript.startswith("QUAL 1"),', "bridge"),
 ]
 
 

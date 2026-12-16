@@ -75,9 +75,9 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify
+.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review
 
-sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge printf spi readme latency cpi adjust modes tour shared syncref syncdiff docs
+sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge demoboard printf spi readme latency cpi adjust modes tour shared syncref syncdiff docs
 	@echo ""
 	@echo "all testbenches finished — check for FAILED above"
 
@@ -282,6 +282,17 @@ c: c_flash.hex c_ram.hex
 bridge:
 	python3 ../sw/demoboard/test_tpboot.py
 
+# The silicon bring-up ladder (sw/demoboard/tpboot.py bringup) at the pins:
+# the qualification program linked for RAM, loaded through the boot ROM the
+# way the demo board loads it, its transcript equal to qualify.py --expect.
+QUAL_SRCS = ../sw/crt0.S ../sw/lib/rt.c ../sw/lib/tp_printf.c ../sw/examples/basys3_qualify.c
+qualify_ram.elf: pytools $(QUAL_SRCS) ../sw/link_ram.ld ../sw/tiqora.h ../sw/tp_io.h ../sw/tp_apps.h
+	$(ZCC) $(subst -DBAUD_DIV=8,-DBAUD_DIV=64,$(CFLAGS_C)) -DHALF_SECOND=40000u -T ../sw/link_ram.ld -Wl,--gc-sections -o $@ $(QUAL_SRCS)
+demoboard: qualify_ram.hex
+	python3 ../fpga/basys3/qualify.py --expect > qual_expect_ram.txt
+	@sh iv.sh -g2012 -o tb_demoboard.vvp -s tb_demoboard $(RTL) qspi_model.sv tb_demoboard.sv
+	sh vv.sh tb_demoboard.vvp +EXPECT=qual_expect_ram.txt
+
 # Critical path from the real cell library, with buffering and sizing as a stand-in
 # for the real flow's resizer. No wire delay: the routed report in CI is final.
 LIB ?= $(HOME)/pdk/sky130A/libs.ref/sky130_fd_sc_hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
@@ -379,6 +390,8 @@ docs:
 	cd .. && python3 docs/tools/routed_map.py --mutants
 	cd .. && python3 docs/tools/blueprint.py --check
 	cd .. && python3 docs/tools/blueprint.py --mutants
+	cd .. && python3 docs/tools/review.py --check
+	cd .. && python3 docs/tools/review.py --mutants
 	cd .. && python3 docs/tools/spectrum.py --check
 	cd .. && python3 docs/tools/hero.py --check
 	cd .. && python3 docs/tools/hero.py --mutants
@@ -400,6 +413,14 @@ blueprint:
 	cd .. && python3 docs/tools/blueprint.py --check
 	cd .. && python3 docs/tools/blueprint.py --mutants
 	cd .. && node docs/tools/blueprint_page_test.js "$$PWD/docs/site/blueprint.html"
+
+# The design-review deck (docs/site/review.html, from docs/review.json): its
+# claims checked against their sources, mutants, and the deck in a real browser
+# (needs node and playwright; a missing one fails, it is not skipped).
+review:
+	cd .. && python3 docs/tools/review.py --check
+	cd .. && python3 docs/tools/review.py --mutants
+	cd .. && node docs/tools/review_page_test.js "$$PWD/docs/site/review.html"
 
 # the explorer site: atlas against the RTL (needs Yosys), tours against a fresh
 # simulation, then the site itself

@@ -1,0 +1,257 @@
+{
+ "chip": "Tiqora",
+ "review_name": "Design review: tape-out, bring-up, FPGA",
+ "description": "Tiqora's design review as slides: motivation, features, pin-out, area, timing, the tape-out flow, physical design, manufacturing, the FPGA flow, the silicon bring-up ladder, the bench, status and risks. Generated from the repository's own data.",
+ "slides": [
+  {
+   "type": "cover",
+   "kicker": "Design review · tape-out · bring-up · FPGA",
+   "headline": "Time, as an operand: a RISC-V microcontroller that fires pins on the exact clock tick.",
+   "image": "docs/images/routed.jpg",
+   "image_alt": "Tiqora's routed layout: every metal wire of the chip, from the GDS run",
+   "stats": [
+    {"big": "3x2", "hue": "pins", "progress": "Tiny Tapeout GDS and pre-flight / Tiny Tapeout pre-flight", "text": "tiles; pre-flight passes"},
+    {"big": "+1.28 ns", "hue": "timing", "progress": "sky130 timing / signoff timing after routing", "text": "setup slack at the slowest corner, after routing"},
+    {"big": "37/37", "hue": "compute", "progress": "FPGA simulation / official RISC-V tests (RV32E)", "text": "official RISC-V tests"},
+    {"big": "102.49 MHz", "hue": "interface", "progress": "Basys 3 board / bitstream from the open flow", "text": "nextpnr limit of the Basys 3 open-flow bitstream"}
+   ]
+  },
+  {
+   "type": "chain",
+   "eyebrow": "Motivation",
+   "hue": "evidence",
+   "title": "Why tape this chip out",
+   "lede": "Use case, requirements, experiment, implementation: the order a tape-out course asks for before any RTL.",
+   "links": [
+    {"head": "Use case", "hue": "timing", "text": "Robots, cameras and lab instruments need an output pulse on an exact clock tick and a timestamp on every input edge, from a chip cheap enough to put on a hobby board."},
+    {"head": "Requirements", "hue": "interface", "text": "A full RISC-V instruction set from stock compilers, deadlines that reach the pin on the armed tick, captures stamped to the tick, programs from cheap QSPI memory, and a serial port for everything else."},
+    {"head": "Experiment", "hue": "evidence", "text": "Does a tiny nibble-serial core plus a shared timing unit keep exact-tick behaviour on real sky130 silicon, through the real Tiny Tapeout pads? Only a chip can answer that; an FPGA configures somebody else's circuit."},
+    {"head": "Implementation", "hue": "compute", "datasheet": "Features / RV32E", "text": "An RV32E core that adds four bits per clock, Xpulse timing instructions in the custom opcode space, QSPI flash and RAM, UART and GPIO; the official RISC-V tests pass."}
+   ],
+   "note": "The experiment is the point: an FPGA can prove the logic, only silicon can prove the timing through real pads."
+  },
+  {
+   "type": "points",
+   "eyebrow": "Features",
+   "hue": "compute",
+   "title": "What the chip does",
+   "columns": 2,
+   "items": [
+    {"head": "Processor", "hue": "compute", "datasheet": "Features / RV32E"},
+    {"head": "Memory", "hue": "memory", "datasheet": "Features / Executes in place"},
+    {"head": "Exact-tick outputs", "hue": "timing", "datasheet": "Timing characteristics / A deadline drives its trigger pin"},
+    {"head": "Timestamped inputs", "hue": "timing", "datasheet": "Timing characteristics / A capture pin's edge"},
+    {"head": "Serial port and boot", "hue": "interface", "datasheet": "Reset and boot / `ui[7]` high"},
+    {"head": "Pins", "hue": "pins", "datasheet": "Features / Every output pin is either a GPIO"},
+    {"head": "Left out on purpose", "hue": "control", "datasheet": "Features / Not implemented"},
+    {"head": "Self-starting memory", "hue": "memory", "datasheet": "Features / The chip wakes its own flash"}
+   ]
+  },
+  {
+   "type": "pins",
+   "eyebrow": "Pin-out",
+   "hue": "pins",
+   "title": "Every pin, and what shares it",
+   "lede": "Inputs double as capture channels and reset-time straps; outputs are a built-in function or a GPIO, chosen per pin; the bidirectional pins carry the QSPI Pmod.",
+   "hues": {"QSPI": "memory", "UART": "interface", "TRIG|EVT|OVF|capture": "timing", "HALT|ILLEGAL|HEARTBEAT": "control"}
+  },
+  {
+   "type": "figure",
+   "eyebrow": "Architecture",
+   "hue": "interface",
+   "title": "Inside the chip",
+   "image": "docs/images/block_diagram.svg",
+   "alt": "Block diagram: CPU core and register file, the bus, the QSPI controller, the timing unit and GPIO plus UART",
+   "caption": "Drawn by `docs/tools/figures.py`. The Xpulse instructions reach the timing unit on a direct port, never through the bus.",
+   "items": [
+    {"hue": "compute", "text": "Xpulse instructions use the RISC-V custom opcode space, decoded by the core itself", "label": "design", "verify": [{"file": "src/tp_pkg.sv", "pattern": "OPC_CUSTOM0 = 7'b0001011"}, {"file": "src/core/tp_ncore.sv", "pattern": "is_xp\\s*= \\(opc == tp_pkg::OPC_CUSTOM0\\)"}]},
+    {"hue": "memory", "datasheet": "Known limitations / Only address bits"},
+    {"hue": "timing", "datasheet": "Known limitations / The event queue holds"}
+   ]
+  },
+  {
+   "type": "table",
+   "eyebrow": "Memory map",
+   "hue": "memory",
+   "title": "Where software finds everything",
+   "lede": "Four address bits pick the device. Firmware reaches every register with ordinary loads and stores, the way a peripheral datasheet documents them bit by bit.",
+   "head": ["address", "device", "what it is for"],
+   "rows": [
+    {"hue": "memory", "cells": ["`0x0000_0000`", "QSPI flash", "code and constants, executed in place"], "label": "design", "verify": [{"file": "src/tp_pkg.sv", "pattern": "DEV_FLASH = 4'h0;  // 0x0xxx_xxxx external QSPI flash"}]},
+    {"hue": "memory", "cells": ["`0x1000_0000`", "QSPI RAM A and B", "data, stack, and programs loaded over the UART"], "label": "design", "verify": [{"file": "src/tp_pkg.sv", "pattern": "DEV_PSRAM = 4'h1;  // 0x1xxx_xxxx external QSPI PSRAM"}, {"file": "sw/tiqora.h", "pattern": "#define TP_PSRAM_BASE 0x10000000u"}]},
+    {"hue": "timing", "cells": ["`0x2000_0000`", "timing unit", "time, deadlines, captures, the event queue"], "label": "design", "verify": [{"file": "src/tp_pkg.sv", "pattern": "DEV_SYNC  = 4'h2;  // 0x2xxx_xxxx sync unit registers"}, {"file": "sw/tiqora.h", "pattern": "#define TP_SYNC_BASE 0x20000000u"}]},
+    {"hue": "interface", "cells": ["`0x3000_0000`", "GPIO and UART", "pins, the function select, the serial port"], "label": "design", "verify": [{"file": "src/tp_pkg.sv", "pattern": "DEV_PERIPH= 4'h3;  // 0x3xxx_xxxx GPIO and UART"}, {"file": "sw/tp_io.h", "pattern": "#define TP_PERIPH    \\(\\(volatile uint32_t \\*\\)0x30000000u\\)"}]},
+    {"hue": "control", "cells": ["`0x4000_0000`", "boot ROM", "the UART bootloader behind the TP> prompt"], "label": "design", "verify": [{"file": "src/tp_pkg.sv", "pattern": "DEV_ROM   = 4'h4;  // 0x4xxx_xxxx boot ROM"}]}
+   ],
+   "note": "The same timing-unit registers are also reached by the Xpulse instructions, with no bus access at all."
+  },
+  {
+   "type": "area",
+   "eyebrow": "Area analysis",
+   "hue": "memory",
+   "title": "Where the area goes",
+   "lede": "The total first, then every block with everything inside it, biggest first, then a look inside the biggest. Colours are the atlas categories used across the site.",
+   "note": "Summed cell area from synthesis with the sky130 typical-corner library, before placement: the routed die adds buffers, fill and wiring space."
+  },
+  {
+   "type": "points",
+   "eyebrow": "Performance",
+   "hue": "timing",
+   "title": "Timing and speed",
+   "lede": "Critical path, clock and instructions per clock, the numbers a core review asks for, each with how it was obtained.",
+   "columns": 2,
+   "items": [
+    {"head": "Signoff timing", "hue": "timing", "progress": "sky130 timing / signoff timing after routing", "text": "Setup timing after routing at every corner, from the GitHub hardening run"},
+    {"head": "Logic-only critical path", "hue": "timing", "progress": "sky130 timing / logic timing before wires, 50 MHz", "text": "Worst register-to-register path before wire delay, at the slow corner"},
+    {"head": "Headroom", "hue": "control", "datasheet": "Timing characteristics / Highest clock with setup timing met"},
+    {"head": "Clocks per instruction", "hue": "compute", "datasheet": "Features / Speed"},
+    {"head": "Wake from a deadline", "hue": "timing", "datasheet": "Timing characteristics / Software parked on a deadline"},
+    {"head": "Gate level", "hue": "evidence", "progress": "sky130 timing / gate-level simulation on a sky130 netlist", "text": "The cocotb tests on a sky130 gate netlist"}
+   ]
+  },
+  {
+   "type": "flow",
+   "eyebrow": "Tape-out flow",
+   "hue": "evidence",
+   "title": "From RTL to GDS, step by step",
+   "lede": "The flow a tape-out class walks, from RTL to a shuttle. Each step shows where Tiqora stands and what proves it.",
+   "columns": 5,
+   "stages": [
+    {"name": "Spec and RTL", "sub": "SystemVerilog, one module per block", "hue": "interface", "state": "process", "text": "The datasheet, the pin-out and the memory map are generated from the RTL, so the spec cannot drift."},
+    {"name": "RTL simulation", "hue": "compute", "progress": "FPGA simulation / core and SoC RTL suites", "text": "Directed suites at the pins"},
+    {"name": "ISA compliance", "hue": "compute", "progress": "FPGA simulation / official RISC-V tests (RV32E)", "text": "Official RISC-V tests"},
+    {"name": "Synthesis", "hue": "memory", "progress": "Tiny Tapeout GDS and pre-flight / cell area after synthesis, before placement", "text": "Yosys on the real cell library"},
+    {"name": "Gate-level sim", "hue": "evidence", "progress": "sky130 timing / gate-level simulation on a sky130 netlist", "text": "The tests on the netlist"},
+    {"name": "Place and route", "hue": "pins", "progress": "Tiny Tapeout GDS and pre-flight / place and route at 3x2", "text": "LibreLane, at the submitted size"},
+    {"name": "Signoff timing", "hue": "timing", "progress": "sky130 timing / signoff timing after routing", "text": "Every corner, after routing"},
+    {"name": "DRC, LVS, pre-flight", "hue": "pins", "progress": "Tiny Tapeout GDS and pre-flight / Tiny Tapeout pre-flight", "text": "Tiny Tapeout's own checks"},
+    {"name": "Tape-out", "hue": "control", "progress": "Silicon / shuttle submission", "text": "GDS to a shuttle"},
+    {"name": "First silicon", "hue": "control", "progress": "Silicon / first chip tested", "text": "The bring-up ladder, on a demo board"}
+   ],
+   "notes": [
+    {"head": "Formal.", "hue": "evidence", "datasheet": "Features / Formal proofs"},
+    {"head": "Mutation testing.", "hue": "evidence", "text": "Each bring-up check is shown to fail on a broken copy of the program or checker it guards: 6 of 6 caught.", "label": "measured", "version": "v25, 2026-12-16", "command": "cd test && python3 audit_mutants.py -k bringup", "verify": [{"file": "test/audit_mutants.py", "pattern": "bringup: the ladder climbs on past a failed pins rung"}]}
+   ]
+  },
+  {
+   "type": "figure",
+   "eyebrow": "Physical design",
+   "hue": "pins",
+   "title": "The routed layout",
+   "image": "docs/images/routed.jpg",
+   "alt": "Tiqora's routed layout: metal layers of the whole tile",
+   "caption": "Every wire of the routed design, rendered from the GDS by `docs/tools/routed_render.py`. Bright areas are the densest routing.",
+   "items": [
+    {"hue": "pins", "progress": "Tiny Tapeout GDS and pre-flight / place and route at 3x2", "text": "Placed and routed at the submitted size"},
+    {"hue": "timing", "progress": "sky130 timing / signoff timing after routing", "text": "Signoff timing per corner"},
+    {"hue": "memory", "progress": "Tiny Tapeout GDS and pre-flight / cell area after synthesis, before placement", "text": "Cell area before placement"}
+   ]
+  },
+  {
+   "type": "figure",
+   "eyebrow": "Manufacturing",
+   "hue": "control",
+   "title": "What happens after tape-out",
+   "image": "docs/images/board_to_silicon.svg",
+   "alt": "From the board to the silicon: demo board, carrier board, shared die, this project's tiles",
+   "caption": "Drawn by `docs/tools/figures.py`. The GDS becomes masks on a shared shuttle; the wafer is diced, the die packaged, and the package arrives on a carrier board for the demo board.",
+   "items": [
+    {"hue": "control", "text": "The GDS joins every other project of the shuttle on one die, behind a multiplexer: the mask set is shared, so each project is a small part of one reticle."},
+    {"hue": "pins", "text": "The die comes back packaged on a carrier board that plugs into the demo board, which supplies clock, reset, the project select and a USB serial bridge."},
+    {"hue": "evidence", "progress": "Silicon / shuttle submission", "text": "Where Tiqora is now"}
+   ]
+  },
+  {
+   "type": "flow",
+   "eyebrow": "FPGA flow",
+   "hue": "interface",
+   "title": "The same RTL on a Basys 3, before the chip exists",
+   "lede": "An FPGA proves the logic and gives a board to bring up against: a harness wraps the unchanged Tiny Tapeout top with the board's clock, buttons, LEDs and Pmod pins.",
+   "columns": 3,
+   "stages": [
+    {"name": "Harness", "hue": "interface", "state": "process", "text": "The board top instantiates the unchanged Tiny Tapeout module, as an FPGA shell wraps a chip config.", "label": "design", "verify": [{"file": "fpga/basys3/basys3_top.sv", "pattern": "tt_um_normansrule_tiqora u_chip \\("}]},
+    {"name": "Board in simulation", "hue": "compute", "progress": "FPGA simulation / whole Basys 3 design in simulation", "text": "The whole board top, simulated"},
+    {"name": "Synthesize, place, route", "hue": "memory", "progress": "Basys 3 board / bitstream from the open flow", "text": "Yosys, nextpnr-xilinx, prjxray"},
+    {"name": "Netlist at the pins", "hue": "evidence", "progress": "Basys 3 board / qualification program on the bitstream's netlist", "text": "The qualification program on the placed netlist"},
+    {"name": "Vivado bitstream", "hue": "control", "progress": "Basys 3 board / Vivado bitstream", "text": "The vendor flow"},
+    {"name": "On the board", "hue": "control", "progress": "Basys 3 board / running on a real board", "text": "qualify.py on a real Basys 3"}
+   ],
+   "notes": [
+    {"head": "Constraints.", "hue": "timing", "text": "The board oscillator is constrained as the input clock and the chip clock as a generated clock from the divider, so timing is checked at the chip's real rate.", "label": "design", "verify": [{"file": "fpga/basys3/basys3.xdc", "pattern": "create_clock -period 10.000 -name sys_clk \\[get_ports clk\\]"}, {"file": "fpga/basys3/basys3.xdc", "pattern": "create_generated_clock -name clk50"}]},
+    {"head": "Resources.", "hue": "memory", "text": "About 1,800 LUTs (9%) of the XC7A35T: a small part of the device.", "label": "estimate", "basis": "Yosys synth_xilinx (make -C fpga/basys3 resources), fpga/basys3/README.md; Vivado's report is final"},
+    {"head": "Why an FPGA.", "hue": "interface", "text": "It runs the same programs at the same clock against real memory chips and a real serial port, so the bring-up tools are debugged before silicon arrives."}
+   ]
+  },
+  {
+   "type": "ladder",
+   "eyebrow": "Bring-up plan",
+   "hue": "evidence",
+   "title": "The silicon bring-up ladder",
+   "lede": "One command on the demo board climbs from signs of life to a full program, stops at the first rung that fails and names the likely cause. The demo board's own microcontroller is the only instrument.",
+   "source": {"file": "sw/demoboard/tpboot.py", "rungs": "RUNGS = \\(([^)]*)\\)"},
+   "rungs": [
+    {"rung": "pins", "hue": "pins", "observe": "Clocked and held in reset with the boot strap high: UART TX, HALT and ILLEGAL at their reset levels.", "pass": "TX high, HALT low, ILLEGAL low. Catches the wrong project, no power, no reset."},
+    {"rung": "bootrom", "hue": "interface", "observe": "Reset released: the boot ROM's TP> prompt arrives on the UART.", "pass": "The prompt is read. Proves the clock and the chip-to-board serial path."},
+    {"rung": "clock", "hue": "timing", "observe": "HEARTBEAT toggles every 2^23 clocks; its period gives the clock the chip really receives.", "pass": "Within 1% of the requested clock, the margin the bit-banged serial link needs.", "verify": [{"file": "sw/demoboard/tpboot.py", "pattern": "HEARTBEAT_BIT = 23"}, {"file": "sw/demoboard/tpboot.py", "pattern": "CLOCK_TOL = 0.01"}]},
+    {"rung": "load", "hue": "memory", "observe": "The qualification program goes in through the boot ROM into QSPI RAM.", "pass": "The chip answers the byte sum and K. Proves board-to-chip serial and RAM writes."},
+    {"rung": "program", "hue": "compute", "observe": "The program runs from RAM: C start-up, multiply and divide, RAM, Xpulse wait, the event queue, a pulse train.", "pass": "The transcript equals the FPGA qualification's, character for character."},
+    {"rung": "timebase", "hue": "timing", "observe": "Two timestamp readings some seconds apart, against the board's microsecond counter.", "pass": "The chip's own clock agrees with the board's. The timing unit counts true time."}
+   ],
+   "run": ["make -C sw demoboard", "mpremote cp sw/demoboard/tpboot.py :tpboot.py", "mpremote cp sw/qualify_demoboard.bin :qualify.bin", "mpremote exec \"import tpboot; tpboot.bringup('qualify.bin')\""],
+   "proof": [
+    {"text": "The ladder against a simulated demo board, good and broken: a fault at each rung stops it there with that rung's hint; a chip clocked 2% fast stops at clock.", "label": "measured", "version": "v25, 2026-12-16", "command": "make -C test bridge", "verify": [{"file": "sw/demoboard/test_tpboot.py", "pattern": "a chip clocked 2% fast stops at clock"}, {"file": "test/Makefile", "pattern": "^bridge:"}]},
+    {"text": "The same rungs against the RTL from the pins: the program loaded through the boot ROM, its transcript exact, TRIG0 pulsed 5 times, the timebase matching the clock.", "label": "measured", "version": "v25, 2026-12-16", "command": "make -C test demoboard", "verify": [{"file": "test/tb_demoboard.sv", "pattern": "trig0 == 5"}, {"file": "test/Makefile", "pattern": "^demoboard:"}]}
+   ]
+  },
+  {
+   "type": "figure",
+   "eyebrow": "The bench",
+   "hue": "pins",
+   "title": "Everything the chip connects to",
+   "image": "docs/images/connections.svg",
+   "alt": "Every pin of Tiqora and what it connects to: the demo board, the QSPI Pmod, sensors, actuators and status LEDs",
+   "caption": "Drawn by `docs/tools/figures.py`. No custom PCB is needed: Tiny Tapeout's demo board is the bring-up board.",
+   "items": [
+    {"hue": "pins", "text": "A Tiny Tapeout demo board with the chip, a USB-C cable and a computer with Python", "label": "design", "verify": [{"file": "docs/BRINGUP.md", "pattern": "a USB-C cable, and a computer with Python 3"}]},
+    {"hue": "memory", "text": "The Tiny Tapeout QSPI Pmod on the bidirectional header: flash plus two RAMs, where all code and data live", "label": "design", "verify": [{"file": "docs/BRINGUP.md", "pattern": "the \\*\\*Tiny Tapeout QSPI Pmod\\*\\* \\(16 MB flash \\+ two 8 MB RAMs\\)"}]},
+    {"hue": "timing", "text": "Optional: a logic analyser on TRIG0 to see deadlines at the pin, and a USB-UART adapter for full-speed serial"}
+   ]
+  },
+  {
+   "type": "status",
+   "eyebrow": "Status",
+   "hue": "memory",
+   "title": "Where every milestone stands",
+   "lede": "The same tracker as the README, generated from one file. A step counts as done only with the version and the command that measured it."
+  },
+  {
+   "type": "risks",
+   "eyebrow": "Risks",
+   "hue": "control",
+   "title": "Open risks and what covers them",
+   "risks": [
+    {"risk": "Memory read timing through real pads", "hue": "memory", "datasheet": "Reset and boot / `ui[2:0]` while reset is held", "text": "The QSPI read latency is a reset-time strap, so a slow pad path is fixed on the bench without a new chip."},
+    {"risk": "Timing margin at the slow corner", "hue": "timing", "progress": "sky130 timing / signoff timing after routing", "text": "Signoff timing is met at every corner after routing."},
+    {"risk": "No debug port", "hue": "control", "datasheet": "Features / Not implemented", "text": "No JTAG or interrupts: the boot ROM loads programs over the UART, and the HALT and ILLEGAL pins show a crash."},
+    {"risk": "A clock off by a few percent garbles bring-up", "hue": "interface", "text": "The ladder's clock rung measures the clock from the heartbeat and stops before the serial link can mislead.", "label": "measured", "version": "v25, 2026-12-16", "command": "make -C test bridge", "verify": [{"file": "sw/demoboard/test_tpboot.py", "pattern": "a chip clocked 2% fast stops at clock"}]},
+    {"risk": "Never run on a board", "hue": "control", "progress": "Basys 3 board / running on a real board", "text": "The FPGA board step is ready to run"}
+   ]
+  },
+  {
+   "type": "closing",
+   "eyebrow": "Reproduce it",
+   "hue": "evidence",
+   "title": "Every slide, one command away",
+   "line": "Nothing in this deck is typed twice: re-run the commands and the evidence changes with the design.",
+   "commands": [
+    {"cmd": "make -C test sim", "what": "every simulation suite, the bring-up ladder included"},
+    {"cmd": "make -C test demoboard", "what": "the bring-up ladder against the RTL, at the pins"},
+    {"cmd": "make -C test bridge", "what": "the ladder against a simulated demo board"},
+    {"cmd": "make -C fpga/basys3 sim-qualify", "what": "the board qualification program on the simulated Basys 3"},
+    {"cmd": "make -C test docs", "what": "regenerate and check every page, this deck included"},
+    {"cmd": "python3 docs/tools/review.py --mutants", "what": "break a source or a slide; the deck's check must fail"}
+   ],
+   "foot": "Generated by `docs/tools/review.py` from `docs/review.json`, `docs/progress.json`, `docs/datasheet.json`, the chip atlas and `info.yaml`."
+  }
+ ]
+}

@@ -220,6 +220,16 @@
       "name": "Silicon",
       "steps": [
         {
+          "step": "bring-up ladder against a simulated demo board",
+          "state": "done",
+          "evidence": {"label": "measured", "version": "v25, 2026-12-16", "command": "make -C test bridge", "result": "tpboot.py's six rungs pass on a good simulated chip and stop at the right rung, with its likely cause, for a fault at each one; 28 checks"}
+        },
+        {
+          "step": "bring-up ladder at the RTL pins",
+          "state": "done",
+          "evidence": {"label": "measured", "version": "v25, 2026-12-16", "command": "make -C test demoboard", "result": "the qualification program loaded through the boot ROM at 9600 baud, its transcript exact, TRIG0 pulsed 5 times, the timebase matching the clock; 8 checks"}
+        },
+        {
           "step": "shuttle submission",
           "state": "todo",
           "next": "the owner's step; a clean GDS and pre-flight exist at 3x2, and routed timing meets 50 MHz at every corner"

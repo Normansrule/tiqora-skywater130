@@ -1,8 +1,11 @@
-// basys3_qualify.c — the board qualification program (fpga/basys3/qualify.py).
+// basys3_qualify.c — the board qualification program (fpga/basys3/qualify.py),
+// and the program rung of the silicon bring-up ladder (sw/demoboard/tpboot.py).
 //
 // Baked into the qualification bitstream (make -C fpga/basys3 bit-qualify or
-// bit-open-qualify). It waits for the host and answers three commands on the
-// USB serial port, so the host never races the reset:
+// bit-open-qualify). On a Tiny Tapeout demo board it is linked for RAM and
+// sent through the boot ROM instead (make -C sw demoboard). It waits for the
+// host and answers three commands on the serial port, so the host never races
+// the reset:
 //
 //   'q'  run the checks below and print one line each, then "done"
 //   't'  print "t <timebase>" read the moment the byte arrived; the host sends
@@ -20,7 +23,14 @@
 #include "../tp_printf.h"
 
 #ifndef HALF_SECOND
-#define HALF_SECOND 25000000u        // ticks at 50 MHz
+#define HALF_SECOND (TP_TICKS_PER_SECOND / 2u)
+#endif
+
+#ifdef TP_DEMOBOARD
+// tpboot.py talks to the chip at 9600 baud by clocking it at 9600 x 434 and
+// leaving the UART divider at its reset value, 434. This program writes
+// BAUD_DIV into the divider, so for the demo board it must come out as 434.
+_Static_assert(BAUD_DIV == 434, "demo-board build: BAUD_DIV must stay 434 (TP_CLK_HZ = 434 x TP_BAUD)");
 #endif
 #define RAM_WORDS 256u
 #define RAM_TEST  ((volatile uint32_t *)(TP_PSRAM_BASE + 0x4000u))   // clear of .data and the stack
