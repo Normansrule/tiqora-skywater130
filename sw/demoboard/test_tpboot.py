@@ -31,8 +31,9 @@ class Clock:
 class FakeTiqora:
     """The boot ROM's behaviour, seen from its two pins."""
     def __init__(self, clock, rate_error, reply_sum_error=0, banner=True, after=b"Hi\n",
-                 program=None, tick_scale=1.0):
+                 program=None, tick_scale=1.0, capture="good"):
         self.clock = clock
+        self.capture, self.cap_edges, self.cap_t0 = capture, [], None   # capture: good, dead, swapped, slow
         self.program, self.tick_scale = program, tick_scale   # program: its 'q' transcript
         self.reset_t, self.tx_free, self.spoken = clock.t, clock.t, False
         self.hz = tpboot.CLOCK_HZ * (1 + rate_error)
@@ -59,8 +60,32 @@ class FakeTiqora:
     def _level_in(self, t):
         return self.edges_v[bisect.bisect_right(self.edges_t, t) - 1]
 
+    def _ticks(self, t, scale=1.0):
+        return int((t - self.reset_t) * self.hz / 1e6 * self.tick_scale * scale)
+
+    def cap_pin(self, level):                         # the bench drives ui_in[4]
+        if self.cap_t0 is not None and self.capture != "dead":
+            self.cap_edges.append((self.clock.t + 3e6 / self.hz, level))   # three clocks of synchroniser
+        self._cap_report()
+
+    def _cap_report(self):
+        now = self.clock.t
+        if self.cap_t0 is None:
+            return
+        if len(self.cap_edges) < 2 and now < self.cap_t0 + 2e6:
+            return
+        out = b""
+        scale = 0.9 if self.capture == "slow" else 1.0
+        for t, level in self.cap_edges[:2]:
+            rising = bool(level) != (self.capture == "swapped")
+            dt = (self._ticks(t, scale) - self._ticks(self.cap_t0, scale)) & 0x07FFFFFF
+            out += b"cap %s %d\n" % (b"R" if rising else b"F", dt)
+        self._send(now + 300, out + b"c done %d\n" % len(self.cap_edges[:2]))
+        self.cap_t0, self.cap_edges = None, []
+
     def _decode(self):
         now = self.clock.t
+        self._cap_report()
         while True:
             i = bisect.bisect_right(self.edges_t, self.cursor)
             fall = next((self.edges_t[j] for j in range(i, len(self.edges_t))
@@ -77,6 +102,9 @@ class FakeTiqora:
                     self.tx_free = min(self.tx_free, now)
                 if v == ord("q"):
                     self._send(now + 300, self.program.encode())
+                elif v == ord("c"):
+                    self.cap_t0, self.cap_edges = now + 300, []
+                    self._send(now + 300, b"c ready\n")
                 elif v == ord("t"):
                     ticks = int((fall + 9.5 * self.bit - self.reset_t) * self.hz / 1e6 * self.tick_scale)
                     self._send(now + 300, b"t %d\n" % (ticks & 0xFFFFFFFF))
@@ -167,6 +195,9 @@ class FakeBench:
                                   self.clk.ticks_us, self.clk.ticks_add, self.clk.ticks_diff)
     def status(self):
         return self._status
+    def capture_pin(self, level):
+        self.clk.ticks_us()
+        self.chip.cap_pin(level)
     def heartbeat(self):
         self.clk.ticks_us()
         if not self.hb_alive:
@@ -194,9 +225,12 @@ import qualify
 check(tpboot.QUAL_EXPECT == qualify.QUAL_EXPECT, "the ladder expects exactly fpga/basys3/qualify.py's QUAL_EXPECT")
 check(tpboot.RUNGS == tuple(r for r in tpboot.RUNGS if r in tpboot.HINTS) and len(tpboot.HINTS) == len(tpboot.RUNGS),
       "every rung has a likely-cause hint")
+N = len(tpboot.RUNGS)
 ok, res, text = climb()
-check(ok and [r[0] for r in res] == list(tpboot.RUNGS), "a good chip passes all 6 rungs, in order")
-check("BRING-UP PASSED: 6 of 6" in text, "and the report says so")
+check(ok and [r[0] for r in res] == list(tpboot.RUNGS), f"a good chip passes all {N} rungs, in order")
+check(f"BRING-UP PASSED: {N} of {N}" in text, "and the report says so")
+cap = dict((r[0], r[2]) for r in res).get("capture", "")
+check("rising then falling" in cap, "the capture rung sees a rising then a falling edge: " + cap)
 clock = dict((r[0], r[2]) for r in res).get("clock", "")
 check("chip clock 4.166" in clock, "the clock rung measures 4.166 MHz from the heartbeat: " + clock.split(": ")[-1])
 good = sum(climb(rate_error=e, seed=sd)[0] for e in (+0.008, -0.008) for sd in range(1, 5))
@@ -220,7 +254,14 @@ check(stopped_at(res) == "program" and "line 9: expected 'ram Y', got 'ram N'" i
 ok, res, _ = climb(program=tpboot.QUAL_EXPECT[:40])
 check(stopped_at(res) == "program" and "timed out" in res[-1][2], "a transcript that stops early: stops at program (timed out)")
 ok, res, _ = climb(tick_scale=0.9)
-check(stopped_at(res) == "timebase" and len(res) == 6, "timestamps 10% slow against the board's clock: stops at timebase")
+check(stopped_at(res) == "timebase" and len(res) == tpboot.RUNGS.index("timebase") + 1,
+      "timestamps 10% slow against the board's clock: stops at timebase")
+ok, res, text = climb(capture="dead")
+check(stopped_at(res) == "capture" and "likely cause: no events" in text, "ui_in[4] never reaches the chip: stops at capture, with its hint")
+ok, res, _ = climb(capture="swapped")
+check(stopped_at(res) == "capture", "rising and falling edges reported the wrong way round: stops at capture")
+ok, res, _ = climb(capture="slow")
+check(stopped_at(res) == "capture" and "apart" in res[-1][2], "capture timestamps 10% slow: stops at capture, naming the spacing")
 
 print(f"\n{checks} checks, {fails} failures")
 sys.exit(1 if fails else 0)

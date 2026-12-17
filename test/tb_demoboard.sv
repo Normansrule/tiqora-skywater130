@@ -19,6 +19,9 @@
 //   below checks the same counter through the chip's own readings)
 //   5 timebase two 't' readings DT clocks apart differ by DT (within one
 //              polling loop): the timebase counts the clock the board supplies
+//   6 capture  'c' arms capture channel 4 on both edges; the bench holds
+//              ui_in[4] high for HOLD clocks; the chip reports a rising and a
+//              falling event stamped exactly HOLD ticks apart
 //
 // The demo board runs the chip at 4.17 MHz so the reset divider (434) gives
 // 9600 baud; here both the boot ROM and the program use DIV clocks per bit
@@ -31,6 +34,7 @@
 module tb_demoboard;
     localparam int DIV = 64;
     localparam int DT  = 200000;            // clocks between the two 't' requests (about)
+    localparam int HOLD = 5000;             // clocks the capture pin is held high
     reg        clk = 1'b0, rst_n = 1'b0, ena = 1'b1;
     reg  [7:0] ui_in = 8'h88;               // ui[7] boot strap, ui[3] RX idle high
     wire [7:0] uo_out, uio_out, uio_oe;
@@ -152,11 +156,11 @@ module tb_demoboard;
         return v;
     endfunction
 
-    string want, got, line, expect_file, t1, t2;
+    string want, got, line, expect_file, t1, t2, l1, l2, l3;
     integer fd, k, sum, rc;
     reg [7:0] b, got_sum, got_k;
     reg [8*16:1] banner;
-    longint dt, c1, c2;
+    longint dt, c1, c2, rv, fv;
 
     initial begin
         if (!$value$plusargs("EXPECT=%s", expect_file)) expect_file = "qual_expect.txt";
@@ -222,6 +226,19 @@ module tb_demoboard;
         chk(t1.substr(0, 1) == "t " && dt >= (c2 - c1) - 200 && dt <= (c2 - c1) + 200,
             "5 timebase: two 't' readings differ by the clocks between them (+/- one polling loop)");
         $display("        't' readings %0d clocks apart: %0d ticks", c2 - c1, dt);
+        // 6 capture (the chip prints nothing while the pin is driven: the events wait in its queue)
+        host_send("c"); recv_line(line);
+        chk(line == "c ready\n", "6 capture: 'c' arms capture channel 4 and answers c ready");
+        repeat (1000) @(posedge clk);
+        @(posedge clk); #1 ui_in[4] = 1'b1; c1 = cyc;
+        repeat (HOLD) @(posedge clk);
+        #1 ui_in[4] = 1'b0; c2 = cyc;
+        recv_line(l1); recv_line(l2); recv_line(l3);
+        rv = tval(l1); fv = tval(l2);
+        chk(l1.substr(0, 5) == "cap R " && l2.substr(0, 5) == "cap F " && l3 == "c done 2\n",
+            "6 capture: a rising then a falling event on channel 4, and nothing else");
+        chk(fv - rv == c2 - c1, "6 capture: the two timestamps are exactly the clocks the pin was held apart");
+        $display("        held %0d clocks: events stamped %0d and %0d ticks after c ready", c2 - c1, rv, fv);
         chk(!ever_illegal, "ILLEGAL never rose on the whole ladder");
 
         $display("\n%0d checks, %0d failures", checks, errors);

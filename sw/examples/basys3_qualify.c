@@ -11,6 +11,14 @@
 //   't'  print "t <timebase>" read the moment the byte arrived; the host sends
 //        two of these some seconds apart and checks the board clock against
 //        its own (the 100 MHz oscillator divided to the 50 MHz chip clock)
+//   'c'  hardware capture: enable capture channel CAP_CH (ui_in[4]) on both
+//        edges, empty the queue, print "c ready"; then wait (up to two
+//        seconds) for two events and print each as "cap R <dt>" or
+//        "cap F <dt>", dt the event's timestamp in ticks after "c ready" was
+//        printed, then "c done <events>". The host drives ui_in[4] high, then
+//        low, and checks the order and the spacing against its own clock.
+//        Nothing is printed while the host drives the pin: the events wait in
+//        the hardware queue, stamped on the clock the edge arrived.
 //   any other byte: "? <hex>"
 //
 // Until the first byte arrives it prints "QUAL ready" every half second.
@@ -83,6 +91,26 @@ static void checks(void) {
     tp_printf("done\n");
 }
 
+#define CAP_CH 4u                    // ui_in[4]: free on the demo board and on the Basys 3 harness
+
+static void capture(void) {
+    tp_cfg((1u << CAP_CH) | (1u << 16));         // channel 4, both edges
+    while (!TP_STAT_EMPTY(tp_stat())) (void)tp_pop();
+    uint32_t t0 = tp_time();
+    tp_printf("c ready\n");
+    while (TP_STAT_COUNT(tp_stat()) < 2u && tp_time() - t0 < 2u * TP_TICKS_PER_SECOND) { }
+    int n = 0;
+    while (!TP_STAT_EMPTY(tp_stat()) && n < 4) {
+        uint32_t ev = tp_pop();
+        n++;
+        if (TP_EVT_IS_SOFTWARE(ev) || TP_EVT_CHANNEL(ev) != CAP_CH) tp_printf("cap ? %x\n", (unsigned)ev);
+        else tp_printf("cap %c %u\n", TP_EVT_RISING(ev) ? 'R' : 'F',
+                       (unsigned)((TP_EVT_TIMESTAMP(ev) - t0) & TP_TS_MASK));
+    }
+    tp_cfg(0);
+    tp_printf("c done %d\n", n);
+}
+
 int main(void) {
     UART_DIV = BAUD_DIV;
     GPIO_SEL = PIN_UART_TX | PIN_TRIG0;  // UART TX and TRIG0 on their functions
@@ -97,6 +125,7 @@ int main(void) {
         char c = (char)UART_DATA;
         if (c == 'q')      checks();
         else if (c == 't') tp_printf("t %u\n", (unsigned)now);
+        else if (c == 'c') capture();
         else               tp_printf("? %x\n", (unsigned)(uint8_t)c);
     }
 }

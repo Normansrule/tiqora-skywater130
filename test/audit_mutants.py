@@ -160,6 +160,16 @@ MUTANTS = [
     ("bringup: the program rung accepts any transcript that starts right",
      "sw/demoboard/tpboot.py", 'if not rung("program", transcript == QUAL_EXPECT,',
      'if not rung("program", transcript.startswith("QUAL 1"),', "bridge"),
+    ("bringup: the capture rung accepts the two edges in either order",
+     "sw/demoboard/tpboot.py", 'if [e[0] for e in ev] != ["R", "F"] or len(lines) != 3:',
+     'if sorted(e[0] for e in ev) != ["F", "R"] or len(lines) != 3:', "bridge"),
+    ("bringup: the capture rung ignores how far apart the edges are stamped",
+     "sw/demoboard/tpboot.py", "if abs((ev[1][1] - ev[0][1]) - want) > CLOCK_TOL * want + CAPTURE_SLACK_US * per_us:",
+     "if False:", "bridge"),
+    ("bringup: the program captures rising edges only (checked at the pins)",
+     "sw/examples/basys3_qualify.c", "tp_cfg((1u << CAP_CH) | (1u << 16));", "tp_cfg(1u << CAP_CH);", "demoboard"),
+    ("qualify: the program captures on the wrong input (checked at the Basys 3 pins)",
+     "sw/examples/basys3_qualify.c", "#define CAP_CH 4u", "#define CAP_CH 5u", "basys3-qualify"),
 ]
 
 

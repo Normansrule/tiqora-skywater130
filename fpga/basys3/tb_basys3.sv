@@ -166,6 +166,29 @@ module tb_basys3;
             chk(tb2 - ta >= cb2 - ca - 1000 && tb2 - ta <= cb2 - ca + 1000, "two 't' readings are the clocks between the sends apart (within one polling loop, 1000)");
             rx_n = 0; send("x", PROG_DIV); wait_for("\n", 100000);
             chk(printed("? 78\n"), "an unknown command byte is answered with its hex");
+            // 'c': BTNL (ui_in[4]) held for a known number of chip clocks; the two
+            // events must come back stamped exactly that many ticks apart
+            begin : cap
+                integer cr, cf, hold; string cs, num;
+                hold = 3000;
+                rx_n = 0; send("c", PROG_DIV); wait_for("c ready\n", 100000);
+                chk(printed("c ready\n"), "'c' arms capture on BTNL (ui_in[4]) and answers c ready");
+                repeat (500) @(posedge dut.clk50);
+                @(posedge dut.clk50); #1 btnL = 1;
+                repeat (hold) @(posedge dut.clk50);
+                #1 btnL = 0;
+                wait_for("c done 2\n", 400000); repeat (40 * PROG_DIV) @(posedge dut.clk50);
+                cs = ""; for (int i = 0; i < rx_n && i < 4096; i++) cs = {cs, string'(rx_buf[i])};
+                cr = -1; cf = -1;
+                for (int i = 0; i + 6 <= cs.len(); i++) begin
+                    if (cs.substr(i, i + 5) == "cap R ") begin num = cs.substr(i + 6, cs.len() - 1); cr = num.atoi(); end
+                    if (cs.substr(i, i + 5) == "cap F ") begin num = cs.substr(i + 6, cs.len() - 1); cf = num.atoi(); end
+                end
+                $display("        capture: %0s", cs);
+                chk(printed("c done 2\n") && cr >= 0 && cf >= 0 && cs.len() > 0 && printed("cap R ") && !printed("cap ?"),
+                    "a rising and a falling event on channel 4, and nothing else");
+                chk(cf - cr == hold, "the events are stamped exactly the clocks BTNL was held apart");
+            end
         end else begin
             wait_for("type something.\n", 600000);
             chk(printed("Tiqora on Basys 3"), "demo banner on the USB serial port");

@@ -145,6 +145,9 @@ def bootload(uart, image, log=print):
 #                                             (CPU, C runtime, RAM, Xpulse, deadlines)
 #   timebase  two 't' readings TIMEBASE_S apart: the chip's clock, from its
 #             own timestamps, against the board's microsecond counter
+#   capture   'c', then the board drives ui_in[4] high and, CAPTURE_HOLD_MS
+#             later, low: two events come back, rising then falling, stamped
+#             the board's own hold time apart (the capture path and the queue)
 #
 # The same ladder runs against the RTL in test/tb_demoboard.sv (make -C test
 # demoboard), and against a simulated board in test_tpboot.py, good and broken.
@@ -171,7 +174,11 @@ HEARTBEAT_BIT = 23
 CLOCK_TOL = 0.01          # test_tpboot.py: long replies read cleanly to +/-1 %, not always at 1.5 %
 TIMEBASE_S = 2
 
-RUNGS = ("pins", "bootrom", "clock", "load", "program", "timebase")
+CAPTURE_PIN = 4           # ui_in[4]: capture channel 4 (sw/examples/basys3_qualify.c CAP_CH)
+CAPTURE_HOLD_MS = 50
+CAPTURE_SLACK_US = 200    # pin-write and polling latency on the board, either side
+
+RUNGS = ("pins", "bootrom", "clock", "load", "program", "timebase", "capture")
 HINTS = {
     "pins": "TX low, or HALT/ILLEGAL high, straight out of reset: the project is not selected "
             "(check the shuttle has it), reset or power is not reaching it, or the boot strap "
@@ -186,6 +193,9 @@ HINTS = {
                "(try read latency 2, ui_in[2:0]); wait/mark/train/late point at the timing unit",
     "timebase": "the chip's own timestamps disagree with the board's clock: the timebase or the "
                 "clock source is wrong",
+    "capture": "no events, or the wrong ones: ui_in[4] is not reaching the chip, or the capture path "
+               "(synchroniser, edge select, event queue) is wrong; events in order but spaced wrong "
+               "point at the timestamps",
 }
 
 
@@ -313,9 +323,56 @@ def ladder(bench, image, clock_hz=CLOCK_HZ, log=print):
         return results
     us = bench.ticks_diff(b[0], a[0])
     hz = ((b[1] - a[1]) & 0xFFFFFFFF) * 1_000_000 / us
-    rung("timebase", abs(hz - clock_hz) <= CLOCK_TOL * clock_hz,
-         "%d ticks in %d us: %.4f MHz, requested %.4f MHz" % ((b[1] - a[1]) & 0xFFFFFFFF, us, hz / 1e6, clock_hz / 1e6))
+    if not rung("timebase", abs(hz - clock_hz) <= CLOCK_TOL * clock_hz,
+                "%d ticks in %d us: %.4f MHz, requested %.4f MHz" % ((b[1] - a[1]) & 0xFFFFFFFF, us, hz / 1e6, clock_hz / 1e6)):
+        return results
+
+    ok, detail = _capture(uart, bench, clock_hz)
+    rung("capture", ok, detail)
     return results
+
+
+def _capture(uart, bench, clock_hz):
+    """'c', then a pulse on ui_in[4]: (passed, detail). The chip prints nothing while the
+    board drives the pin (the bit-banged UART is not listening then); the two events wait
+    in the hardware queue and come back afterwards."""
+    bench.capture_pin(0)
+    sent = bench.ticks_us()
+    uart.write(b"c")
+    ln = _line(uart, 2000)
+    while ln is not None and ln != "c ready\n":
+        ln = _line(uart, 2000)
+    if ln is None:
+        return False, "no 'c ready'"
+    ready = bench.ticks_us()
+    bench.sleep_ms(10)
+    rise = bench.ticks_us()
+    bench.capture_pin(1)
+    bench.sleep_ms(CAPTURE_HOLD_MS)
+    fall = bench.ticks_us()
+    bench.capture_pin(0)
+    lines = []
+    for _ in range(6):
+        ln = _line(uart, 3000)
+        if ln is None:
+            break
+        lines.append(ln)
+        if ln.startswith("c done"):
+            break
+    ev = [(ln[4], int(ln[6:-1])) for ln in lines if ln.startswith("cap ") and ln[4] in "RF" and ln[6:-1].isdigit()]
+    if [e[0] for e in ev] != ["R", "F"] or len(lines) != 3:
+        return False, "expected a rising then a falling event, got %r" % "".join(lines)[:60]
+    per_us = clock_hz / 1e6
+    lo = (bench.ticks_diff(rise, ready) - CAPTURE_SLACK_US) * per_us * (1 - CLOCK_TOL)
+    hi = (bench.ticks_diff(rise, sent) + CAPTURE_SLACK_US) * per_us * (1 + CLOCK_TOL)
+    if not lo <= ev[0][1] <= hi:
+        return False, "rising edge stamped %d ticks after 'c ready', expected %d to %d" % (ev[0][1], lo, hi)
+    held = bench.ticks_diff(fall, rise)
+    want = held * per_us
+    if abs((ev[1][1] - ev[0][1]) - want) > CLOCK_TOL * want + CAPTURE_SLACK_US * per_us:
+        return False, "edges stamped %d ticks apart, the board held the pin %d us (%d ticks)" % (
+            ev[1][1] - ev[0][1], held, want)
+    return True, "rising then falling, stamped %d ticks apart for a %d us pulse" % (ev[1][1] - ev[0][1], held)
 
 
 def report(results, log=print):
@@ -364,6 +421,8 @@ class DemoBench:
         tx = machine.Pin(self.map.UI_IN3, machine.Pin.OUT)
         rx = self._in("UO_OUT4")
         self.heartbeat, self._halt, self._illegal = self._in("UO_OUT7"), self._in("UO_OUT5"), self._in("UO_OUT6")
+        self.capture_pin = machine.Pin(getattr(self.map, "UI_IN%d" % CAPTURE_PIN), machine.Pin.OUT).value
+        self.capture_pin(0)
         uart = BitBangUart(tx.value, rx, BAUD, time.ticks_us, time.ticks_add,
                            time.ticks_diff, machine.disable_irq, machine.enable_irq)
         time.sleep_ms(2)                     # clocked, still in reset: outputs at their reset values

@@ -89,6 +89,24 @@ module tb_pins_qualify;
             "the timebase runs at 50 MHz from the 100 MHz oscillator (within one polling loop)");
         got = ""; send("x"); wait_for("\n", 2000);
         chk(got == "? 78\n", "an unknown command byte is answered with its hex");
+        // 'c': BTNL (ui_in[4]) held 60 us, timed by this bench; the events come back
+        // stamped 3000 ticks apart (one tick either way: the press is not clock-aligned)
+        begin : cap
+            integer cr, cf; string num;
+            cr = -1; cf = -1;
+            got = ""; send("c"); wait_for("c ready\n", 2000);
+            chk(got == "c ready\n", "'c' arms capture on BTNL (ui_in[4]) and answers c ready");
+            #20000 btnL = 1; #60000 btnL = 0;
+            got = ""; wait_for("c done 2\n", 8000);
+            for (int i = 0; i + 6 <= got.len(); i++) begin
+                if (got.substr(i, i + 5) == "cap R ") begin num = got.substr(i + 6, got.len() - 1); cr = num.atoi(); end
+                if (got.substr(i, i + 5) == "cap F ") begin num = got.substr(i + 6, got.len() - 1); cf = num.atoi(); end
+            end
+            #20000;
+            $display("  capture: %s", got);
+            chk(has("c done 2\n") && cr >= 0 && cf >= 0 && !has("cap ?"), "a rising and a falling event on channel 4, and nothing else");
+            chk(cf - cr >= 2999 && cf - cr <= 3001, "the events are stamped the 60 us BTNL was held apart, to one tick");
+        end
         chk(led[6] === 1'b0, "no illegal instruction (LED 6 = ILLEGAL)");
         $display("%0d checks, %0d failures", checks, fails);
         if (fails == 0) $display("BASYS 3 NETLIST QUALIFY TEST PASSED"); else $display("BASYS 3 NETLIST QUALIFY TEST FAILED");

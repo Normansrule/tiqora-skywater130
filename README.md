@@ -78,7 +78,8 @@ curious how small a whole computer can get.
 | [**Chip atlas**](https://normansrule.github.io/tiqora-skywater130/atlas.html) | every block from the elaborated RTL: ports, legal values, behaviour, tests, connections you can follow |
 | [**Physical design**](https://normansrule.github.io/tiqora-skywater130/physical.html) | measured cell area per block against the 3 × 2 die, what the layout run showed, and the routed layout to zoom into, down to every wire, with a clock edge you can send |
 | [**Evidence**](https://normansrule.github.io/tiqora-skywater130/evidence.html) | the ladder from RTL tests to silicon, with the command behind every rung |
-| [**Design review**](https://normansrule.github.io/tiqora-skywater130/review.html) | the whole chip as a 17-slide deck in the order a tape-out course reviews one: motivation, area, timing, the tape-out and FPGA flows, the bring-up ladder, risks; arrow keys, O for the overview, P to print |
+| [**Design review**](https://normansrule.github.io/tiqora-skywater130/review.html) | the whole chip as a slide deck in the order a tape-out course reviews one: motivation, area, timing, the tape-out and FPGA flows, the bring-up ladder, the verification plan, risks; arrow keys, O for the overview, S for the speaker view with notes and a clock, P to print |
+| [**Verification plan**](docs/VPLAN.md) | every feature against every way it is checked (simulation, formal, gate level, FPGA, bring-up), each name looked up in the real Makefiles, proofs and tests on every build; gaps are named with their reason |
 
 Each page is one self-contained file: open `docs/site/index.html` from a clone and it works offline.
 The links above are the GitHub Pages copy, published by `.github/workflows/pages.yaml` on every push to
@@ -158,8 +159,8 @@ Where Tiqora stands on the way to silicon. Every ✅ and 🔄 below names the ve
 | **sky130 timing** | `██████████` 3/3 | logic timing before wires, 50 MHz | ✅ | worst path 8.98 ns at ss_100C_1v60 (4.68 ns typical), budget 20 ns, before wire delay (main 3684851: 12.45 ns / 6.04 ns); measured (branch timing-speed-2 6966205, Yosys 0.70, 2026-11-02, `make -C test timing`) |
 |  |  | gate-level simulation on a sky130 netlist | ✅ | 5 pass, 1 skipped by design; measured (main 3684851, 2026-10-27, `make -C test gl`) |
 |  |  | signoff timing after routing | ✅ | setup +8.11 ns typical, +1.46 ns nom_ss, +1.28 ns max_ss (0 violations); hold met (worst +0.178 ns); 0 slew, cap and fanout violations; DRC 0, LVS 0, antenna 0; signoff audit 7/7; precheck and gl_test pass; measured (branch tapeout-audit 476dc44, 2026-11-17, LibreLane 3.0.14, open_pdks 8afc8346, `GitHub run 44119238814: gds, signoff timing per corner`) |
-| **Silicon** | `█████░░░░░` 2/4 | bring-up ladder against a simulated demo board | ✅ | tpboot.py's six rungs pass on a good simulated chip and stop at the right rung, with its likely cause, for a fault at each one; 28 checks; measured (v25, 2026-12-16, `make -C test bridge`) |
-|  |  | bring-up ladder at the RTL pins | ✅ | the qualification program loaded through the boot ROM at 9600 baud, its transcript exact, TRIG0 pulsed 5 times, the timebase matching the clock; 8 checks; measured (v25, 2026-12-16, `make -C test demoboard`) |
+| **Silicon** | `█████░░░░░` 2/4 | bring-up ladder against a simulated demo board | ✅ | tpboot.py's seven rungs pass on a good simulated chip and stop at the right rung, with its likely cause, for a fault at each one; 32 checks; measured (v26, 2026-12-17, `make -C test bridge`) |
+|  |  | bring-up ladder at the RTL pins | ✅ | the qualification program loaded through the boot ROM at 9600 baud, its transcript exact, TRIG0 pulsed 5 times, the timebase matching the clock, a pin held 5000 clocks captured as two events exactly 5000 ticks apart; 11 checks; measured (v26, 2026-12-17, `make -C test demoboard`) |
 |  |  | shuttle submission | ⬜ | next: the owner's step; a clean GDS and pre-flight exist at 3x2, and routed timing meets 50 MHz at every corner |
 |  |  | first chip tested | ⬜ | next: after the shuttle returns |
 
@@ -329,12 +330,14 @@ Enter on a block with a balloon jumps to its detail. `make -C test blueprint` al
 | The tape-out flow | Where the area goes | The bring-up ladder |
 |---|---|---|
 | [![The tape-out flow slide: every step from RTL to first silicon, each marked done or not yet with the run that measured it](docs/images/explorer/review-flow.png)](https://normansrule.github.io/tiqora-skywater130/review.html) | [![The area slide: the total, every block biggest first, and a look inside the biggest](docs/images/explorer/review-area.png)](https://normansrule.github.io/tiqora-skywater130/review.html) | [![The bring-up ladder slide: each rung, what it observes and what passing proves](docs/images/explorer/review-ladder.png)](https://normansrule.github.io/tiqora-skywater130/review.html) |
+| **The verification plan** | **The speaker view (S)** | |
+| [![The verification-plan slide: every feature against simulation, formal, gate level, FPGA and bring-up, each cell naming its real checks and how many deliberate breaks they catch, gaps hatched with their reason](docs/images/explorer/review-matrix.png)](docs/VPLAN.md) | [![The speaker view: the current slide large, the next one small, the notes for this slide, a talk clock, a slide clock and the pace against the planned length](docs/images/explorer/review-speaker.png)](https://normansrule.github.io/tiqora-skywater130/review.html) | |
 
 <sub>[Open the deck](https://normansrule.github.io/tiqora-skywater130/review.html): one self-contained page, 16:9 slides, prints one slide per page.
 Generated by `docs/tools/review.py` from `docs/review.json`, `docs/progress.json`, `docs/datasheet.json`, the atlas and `info.yaml`:
 every number on a slide is a measurement with its version and command, a design fact with the file that states it, or an estimate with its basis,
-and `make -C test docs` fails if a slide states a number its source does not (`review.py --mutants` shows eleven ways it catches that).
-The bring-up ladder is real code: `tpboot.py` on the demo board climbs six rungs, pins to timebase, and stops at the first that fails with its likely cause. Pictures by `docs/tools/site_shots.py`.</sub>
+and `make -C test docs` fails if a slide states a number its source does not (`review.py --mutants` breaks the deck on purpose to show it does).
+The bring-up ladder is real code: `tpboot.py` on the demo board climbs seven rungs, pins to capture, and stops at the first that fails with its likely cause. Pictures by `docs/tools/site_shots.py`.</sub>
 
 ### Why nibble-serial
 

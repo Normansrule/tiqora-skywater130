@@ -222,12 +222,12 @@
         {
           "step": "bring-up ladder against a simulated demo board",
           "state": "done",
-          "evidence": {"label": "measured", "version": "v25, 2026-12-16", "command": "make -C test bridge", "result": "tpboot.py's six rungs pass on a good simulated chip and stop at the right rung, with its likely cause, for a fault at each one; 28 checks"}
+          "evidence": {"label": "measured", "version": "v26, 2026-12-17", "command": "make -C test bridge", "result": "tpboot.py's seven rungs pass on a good simulated chip and stop at the right rung, with its likely cause, for a fault at each one; 32 checks"}
         },
         {
           "step": "bring-up ladder at the RTL pins",
           "state": "done",
-          "evidence": {"label": "measured", "version": "v25, 2026-12-16", "command": "make -C test demoboard", "result": "the qualification program loaded through the boot ROM at 9600 baud, its transcript exact, TRIG0 pulsed 5 times, the timebase matching the clock; 8 checks"}
+          "evidence": {"label": "measured", "version": "v26, 2026-12-17", "command": "make -C test demoboard", "result": "the qualification program loaded through the boot ROM at 9600 baud, its transcript exact, TRIG0 pulsed 5 times, the timebase matching the clock, a pin held 5000 clocks captured as two events exactly 5000 ticks apart; 11 checks"}
         },
         {
           "step": "shuttle submission",

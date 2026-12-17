@@ -45,11 +45,13 @@ mpremote exec "import tpboot; tpboot.bringup('qualify.bin')"
 | 4 load | the byte sum and `K` after the program is sent | board-to-chip serial and QSPI RAM writes |
 | 5 program | the `q` transcript, against `fpga/basys3/qualify.py --expect` | C start-up, multiply and divide, RAM, Xpulse wait, the event queue, a pulse train |
 | 6 timebase | two `t` readings, against the board's microsecond counter | the timing unit counts true time |
+| 7 capture | `c`, then the board holds `ui_in[4]` high for 50 ms: two events come back | the capture path and the event queue; the edges are stamped the board's hold time apart |
 
-It ends with `BRING-UP PASSED: 6 of 6 rungs passed`, or names the rung it stopped at, the rungs it
+It ends with `BRING-UP PASSED: 7 of 7 rungs passed`, or names the rung it stopped at, the rungs it
 skipped and the likely cause. The same ladder runs, good and with a fault at each rung, against a
 simulated demo board (`make -C test bridge`), and the same program through the boot ROM at the RTL's
-pins (`make -C test demoboard`). Neither is a measurement on silicon: there is no chip yet.
+pins (`make -C test demoboard`, where a pin held 5000 clocks comes back as two events exactly 5000 ticks
+apart). Neither is a measurement on silicon: there is no chip yet.
 
 ## 1. First power-up: is it alive?
 
