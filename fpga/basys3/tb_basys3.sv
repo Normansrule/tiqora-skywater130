@@ -9,7 +9,8 @@
 //   demo      basys3_demo.c: banner, a clean BTNL press and release, a
 //             bouncing BTNR press that must be reported once, and an echo.
 //   qualify   basys3_qualify.c, driven the way fpga/basys3/qualify.py drives
-//             the real board: the 'q' transcript must equal qualify.py's.
+//             the real board: the 'q' transcript must equal qualify.py's,
+//             including after BTNC resets the chip in the middle of a 'q'.
 //   modes     modes_demo.c: CPU -> GPU -> TPU -> CPU in one program. Checked
 //             here at the pins (HALT and ILLEGAL LEDs, the program's own
 //             accelerator-vs-C comparison); the transcript goes to
@@ -29,7 +30,7 @@ module tb_basys3;
     defparam dut.u_chip.u_soc.u_periph.DIV_RESET = BOOT_DIV;
 
     integer errors = 0, checks = 0;
-    task chk(input cond, input [8*80:1] msg);
+    task chk(input cond, input [8*120:1] msg);
         begin checks = checks + 1;
               if (cond) $display("  ok    %0s", msg); else begin errors = errors + 1; $display("  FAIL  %0s", msg); end end
     endtask
@@ -188,6 +189,27 @@ module tb_basys3;
                 chk(printed("c done 2\n") && cr >= 0 && cf >= 0 && cs.len() > 0 && printed("cap R ") && !printed("cap ?"),
                     "a rising and a falling event on channel 4, and nothing else");
                 chk(cf - cr == hold, "the events are stamped exactly the clocks BTNL was held apart");
+            end
+            // reset fault: btnC pressed in the middle of a second 'q', while the
+            // pulse train drives TRIG0 and the UART is part-way through the
+            // transcript; the emulated RAMs stay in QPI mode across it, as real
+            // parts do. The chip must come back and qualify again, every character.
+            begin : rst_fault
+                integer n;
+                rx_n = 0; trig0_rises = 0; send("q", PROG_DIV);
+                n = 0; while (trig0_rises == 0 && n < 3000000) begin @(posedge dut.clk50); n = n + 1; end
+                chk(trig0_rises == 1, "a second 'q' starts its pulse train");
+                @(posedge clk); #1 btnC = 1;
+                repeat (200) @(posedge dut.clk50);
+                chk(led[15] === 1'b0 && led[7:0] === 8'h10, "while BTNC is held: chip in reset, TX high and every flag LED low");
+                #1 btnC = 0;
+                rx_n = 0; trig0_rises = 0;
+                wait_for("QUAL ready\n", 600000);
+                chk(printed("QUAL ready\n"), "after BTNC the program boots again from flash and announces itself");
+                rx_n = 0; send("q", PROG_DIV); wait_for("done\n", 3000000);
+                got = ""; for (int i = 0; i < rx_n && i < 4096; i++) got = {got, string'(rx_buf[i])};
+                chk(got == want, "the whole 'q' transcript matches again after the reset");
+                chk(trig0_rises == 5, "and LED 0 pulses exactly five times again");
             end
         end else begin
             wait_for("type something.\n", 600000);

@@ -199,9 +199,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "main 3684851, 2026-10-27",
+            "version": "v27, Yosys 0.33, 2026-12-18",
             "command": "make -C test gl",
-            "result": "5 pass, 1 skipped by design"
+            "result": "6 pass, 1 skipped by design (the timebase now also checked from the pins alone)"
           }
         },
         {

@@ -5,7 +5,7 @@
   {"key": "sim", "name": "simulation", "kind": "make", "makefile": "test/Makefile", "within": "sim", "cocotb": "test/test.py", "run": "make -C test sim; make -C test",
    "how": "a prerequisite of `make sim` (a self-checking testbench, most of them running real RV32E programs from a modelled QSPI flash), or a cocotb test that `make` runs on the RTL at the pins."},
   {"key": "formal", "name": "formal", "kind": "formal", "script": "syn/formal/run.sh", "makefile": "test/Makefile", "run": "make -C test formal equiv",
-   "how": "a module proved by `syn/formal/run.sh` (bounded check from reset, then k-induction, for every reachable state), or a hand-optimised block proved equivalent to its plain form by Yosys."},
+   "how": "a module proved by `syn/formal/run.sh` (bounded check from reset, then k-induction, for every reachable state), a hand-optimised block proved equivalent to its plain form by Yosys, or (`reset_pins`) the whole chip's output pins after a clock of reset, proved by SAT from any state."},
   {"key": "gl", "name": "gate level", "kind": "cocotb", "file": "test/test.py", "skip": "skip=GL", "run": "make -C test gl",
    "how": "a cocotb test that also runs on the synthesised Sky130 netlist (Tiny Tapeout's gl_test job runs the same tests on the hardened one); tests that read internal signals are skipped there and cannot be listed."},
   {"key": "fpga", "name": "FPGA", "kind": "make", "makefile": "fpga/basys3/Makefile", "run": "make -C fpga/basys3 sim-qualify netlist-qualify",
@@ -16,6 +16,8 @@
  "mutants": [
   {"file": "test/audit_mutants.py", "pattern": "\"([a-z0-9-]+)\"\\),\\s*$", "method": "sim"},
   {"file": "test/audit_mutants.py", "pattern": "\"(basys3-qualify)\"\\),\\s*$", "method": "fpga", "rename": {"basys3-qualify": "sim-qualify"}},
+  {"file": "test/audit_mutants.py", "pattern": "\"(timebase-pins)\"\\),\\s*$", "method": "gl", "rename": {"timebase-pins": "test_timebase_from_pins"}},
+  {"file": "syn/formal/mutants.py", "pattern": "^ \\(\"(reset) pins: ", "method": "formal", "rename": {"reset": "reset_pins"}, "exists": "syn/formal/{}.txt"},
   {"file": "syn/formal/mutants.py", "pattern": "^ \\(\"[^\"]*\", \"(?:\\.\\./core/)?(\\w+)\\.sv\"", "method": "formal", "exists": "src/*/{}.sv"}
  ],
  "features": [
@@ -33,8 +35,8 @@
              "gl": ["test_capture_event"], "fpga": ["sim-qualify", "netlist-qualify"], "silicon": ["capture"]}},
   {"name": "Timebase and time steps", "hue": "timing",
    "what": "A free-running tick counter, fractional rate trim and atomic time steps that neither skip nor repeat a deadline.",
-   "cells": {"sim": ["adjust", "cocotb:test_timebase_runs"], "formal": ["sync_timebase", "equiv:timebase"], "fpga": ["netlist-qualify"], "silicon": ["clock", "timebase"]},
-   "gaps": {"gl": "the timebase test reads an internal counter, so it is skipped on the netlist; the deadline tests cover it only indirectly"}},
+   "cells": {"sim": ["adjust", "cocotb:test_timebase_runs", "cocotb:test_timebase_from_pins"], "formal": ["sync_timebase", "equiv:timebase"],
+             "gl": ["test_timebase_from_pins"], "fpga": ["netlist-qualify"], "silicon": ["clock", "timebase"]}},
   {"name": "Xpulse wait and wake", "hue": "control",
    "what": "The core sleeps on a deadline or an event and resumes within one rotation window of it.",
    "cells": {"sim": ["xpulse", "wake"], "gl": ["test_program_runs_to_halt"], "fpga": ["sim-qualify"], "silicon": ["program"]},
@@ -50,14 +52,14 @@
    "gaps": {"formal": "serial framing is checked against Python models, not proved"}},
   {"name": "Reset and safe failure", "hue": "control",
    "what": "Clean outputs after reset, and an illegal or unmapped access raises a flag instead of hanging.",
-   "cells": {"sim": ["reset", "unmapped", "cocotb:test_reset_state"], "gl": ["test_reset_state"], "silicon": ["pins"]},
-   "gaps": {"formal": "reset values are checked by simulation, not proved", "fpga": "the board flow does not exercise reset faults"}},
+   "cells": {"sim": ["reset", "unmapped", "cocotb:test_reset_state"], "formal": ["reset_pins"], "gl": ["test_reset_state"],
+             "fpga": ["sim-qualify"], "silicon": ["pins"]}},
   {"name": "CPU, GPU and TPU modes", "hue": "compute",
    "what": "One core switching between scalar, lane-parallel and matrix programs, against a Python model.",
    "cells": {"sim": ["modes"], "fpga": ["sim-modes", "netlist-modes"]},
-   "gaps": {"formal": "checked against the Python model by simulation, not proved",
-            "gl": "no gate-level test runs the modes demo",
-            "silicon": "no rung runs the modes demo yet"}}
+   "gaps": {"formal": "checked against the Python model by simulation, not proved"},
+   "na": {"gl": "the Tiny Tapeout tile is built without the mode switch",
+          "silicon": "the first chip is the Tiny Tapeout tile"}}
  ],
  "infrastructure": {
   "sim": {"readme": "every example in the README runs and prints what the README says",

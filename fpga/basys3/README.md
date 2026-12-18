@@ -111,9 +111,10 @@ evidence that turns "nothing has run on a real board" into a measured result.
 
 Before a board: `make qualify-selftest` runs the checker against a simulated board, good and broken
 in seven ways (8 cases), and `make sim-qualify` runs `basys3_qualify.c` on the simulated board, driven
-the way `qualify.py` drives the real one, against the same `QUAL_EXPECT` (7 checks). Both run in
-`make -C test basys3-qualify`; `make -C test audit-mutants` breaks the program and the checker 5 ways
-and both must notice.
+the way `qualify.py` drives the real one, against the same `QUAL_EXPECT`, then captures BTNL and,
+in the middle of a second `q`, presses BTNC: the chip must boot again and repeat the whole transcript
+(15 checks, v27). Both run in `make -C test basys3-qualify`; `make -C test audit-mutants` breaks the
+program, the checker and the board's reset and must notice every one.
 `make netlist-qualify` runs the same program on the netlist the bitstream is placed from, board pins
 only, driven the same way (`open/tb_pins_qualify.sv`): 7 of 7 pass (v24, about 45 minutes). It needs
 the open-flow tools and `UNISIMS` (see `make netlist`).

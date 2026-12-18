@@ -75,7 +75,7 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review
+.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review timebase-pins
 
 sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge demoboard printf spi readme latency cpi adjust modes tour shared syncref syncdiff docs
 	@echo ""
@@ -325,6 +325,12 @@ act:
 	test -d act/riscv-arch-test || sh act/fetch.sh
 	python3 act/run_act.py
 
+# One cocotb test on the RTL, from a clean results file: the pins-only
+# timebase check that also runs at gate level (audit_mutants.py uses it).
+timebase-pins: prog
+	rm -f results.xml
+	$(MAKE) TESTCASE=test_timebase_from_pins results.xml
+
 # Gate-level, locally: synthesize to real sky130 cells with your Yosys and PDK,
 # then run the cocotb tests on the netlist (what Tiny Tapeout's gl_test job does
 # with the post-layout netlist).
@@ -507,7 +513,8 @@ equiv:
 formal:
 	cd .. && sh syn/formal/run.sh
 
-# Break the timing unit, capture, event queue and register file 19 ways; every break must make `make formal` fail.
+# Break the timing unit, capture, event queue, register file and the reset of the output pins 23 ways;
+# every break must make `make formal` fail.
 formal-mutants:
 	cd .. && python3 syn/formal/mutants.py
 

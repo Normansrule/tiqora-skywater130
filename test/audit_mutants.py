@@ -170,6 +170,15 @@ MUTANTS = [
      "sw/examples/basys3_qualify.c", "tp_cfg((1u << CAP_CH) | (1u << 16));", "tp_cfg(1u << CAP_CH);", "demoboard"),
     ("qualify: the program captures on the wrong input (checked at the Basys 3 pins)",
      "sw/examples/basys3_qualify.c", "#define CAP_CH 4u", "#define CAP_CH 5u", "basys3-qualify"),
+    ("fpga: the board ignores BTNC (reset pressed mid-qualification)",
+     "fpga/basys3/basys3_top.sv", "wire rst_n = (por == 8'hFF) && !btn_sync[3];",
+     "wire rst_n = (por == 8'hFF);", "basys3-qualify"),
+    ("gl: the timebase skips one tick (checked from the pins alone)",
+     "src/sync/sync_timebase.sv", "now <= adj_we ? now_adj : now_step;",
+     "now <= adj_we ? now_adj : (now == 32'd500 ? now + 32'd2 : now_step);", "timebase-pins"),
+    ("gl: the timebase stands still for one clock (checked from the pins alone)",
+     "src/sync/sync_timebase.sv", "now <= adj_we ? now_adj : now_step;",
+     "now <= adj_we ? now_adj : (now == 32'd500 ? now : now_step);", "timebase-pins"),
 ]
 
 
