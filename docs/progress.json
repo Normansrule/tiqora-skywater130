@@ -209,9 +209,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "branch tapeout-audit 476dc44, 2026-11-17, LibreLane 3.0.14, open_pdks 8afc8346",
-            "command": "GitHub run 44119238814: gds, signoff timing per corner",
-            "result": "setup +8.11 ns typical, +1.46 ns nom_ss, +1.28 ns max_ss (0 violations); hold met (worst +0.178 ns); 0 slew, cap and fanout violations; DRC 0, LVS 0, antenna 0; signoff audit 7/7; precheck and gl_test pass"
+            "version": "branch v29-slew c09e59f (v29 RTL), 2026-12-20, LibreLane 3.0.14, open_pdks 8afc8346",
+            "command": "GitHub run 50600021640: gds, signoff timing per corner",
+            "result": "setup +7.82 ns typical, +1.37 ns nom_ss, +1.15 ns max_ss (0 violations); hold met (worst +0.085 ns); 0 slew, cap and fanout violations; DRC 0, LVS 0, antenna 0; signoff audit 7/7; precheck and gl_test pass"
           }
         }
       ]

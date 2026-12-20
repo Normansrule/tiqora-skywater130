@@ -18,7 +18,8 @@
   "die": "docs/site/data/die.json",
   "routed": "docs/site/data/routed.json",
   "schematic": "docs/site/data/schematic.json",
-  "adder": "docs/site/data/adder.json"
+  "adder": "docs/site/data/adder.json",
+  "views": "docs/site/data/views.json"
  },
  "pages": [
   {
@@ -36,6 +37,10 @@
   {
    "id": "physical",
    "nav": "Physical design"
+  },
+  {
+   "id": "views",
+   "nav": "Inside a gate"
   },
   {
    "id": "evidence",
