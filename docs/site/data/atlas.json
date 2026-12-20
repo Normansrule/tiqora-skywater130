@@ -6,36 +6,38 @@
   "modes": {
    "define": "TIQORA_MODES",
    "modules_um2": {
-    "qspi_ctrl": 6531.3,
+    "qspi_ctrl": 6521.3,
     "sync_capture": 890.9,
-    "sync_compare": 5549.1,
-    "sync_event_fifo": 2655.0,
-    "sync_timebase": 4367.9,
-    "sync_unit": 4524.3,
-    "tp_bootrom": 987.2,
-    "tp_bus": 1332.5,
+    "sync_compare": 6573.8,
+    "sync_event_fifo": 2615.0,
+    "sync_timebase": 4922.2,
+    "sync_unit": 4568.1,
+    "tp_bootrom": 1438.9,
+    "tp_bus": 1467.7,
+    "tp_drive": 0.0,
     "tp_mac": 14938.1,
-    "tp_ncore": 11324.6,
-    "tp_nregfile": 11294.6,
+    "tp_ncore": 12031.5,
+    "tp_nregfile": 11164.5,
     "tp_periph": 1498.9,
-    "tp_simd": 8074.0,
+    "tp_simd": 8094.0,
     "tp_soc": 236.5,
-    "tp_uart": 2688.8,
+    "tp_uart": 2683.8,
     "tt_um_normansrule_tiqora": 28.8
    },
-   "total_hierarchical_um2": 76922.5248
+   "total_hierarchical_um2": 79673.9136
   },
   "modules_um2": {
-   "qspi_ctrl": 6521.3,
+   "qspi_ctrl": 6560.0,
    "sync_capture": 890.9,
-   "sync_compare": 5549.1,
-   "sync_event_fifo": 2655.0,
-   "sync_timebase": 4367.9,
-   "sync_unit": 4524.3,
-   "tp_bootrom": 987.2,
-   "tp_bus": 1332.5,
-   "tp_ncore": 10413.7,
-   "tp_nregfile": 11294.6,
+   "sync_compare": 6575.1,
+   "sync_event_fifo": 2615.0,
+   "sync_timebase": 4922.2,
+   "sync_unit": 4568.1,
+   "tp_bootrom": 1438.9,
+   "tp_bus": 1467.7,
+   "tp_drive": 0.0,
+   "tp_ncore": 11243.3,
+   "tp_nregfile": 11164.5,
    "tp_periph": 1498.9,
    "tp_soc": 236.5,
    "tp_uart": 2683.8,
@@ -44,24 +46,25 @@
   "sources": {
    "src/accel/tp_mac.sv": "84363f09b3439807a68e4180db45bc77403b9447079f103ba9f608177025aee1",
    "src/accel/tp_simd.sv": "9402e7b46eacc351e09dbffd4a7b6be695621db7aa0aa8ca2218dfc2cc0d471c",
-   "src/boot/tp_bootrom.sv": "7c543243b98372361b1ee8b071fae004617e0c08a9e2edd2eb91b9bec6e18790",
-   "src/bus/qspi_ctrl.sv": "618677eba0c95636ac70bdc11c5ea951784d699bf37ba761fa1c598e82629605",
-   "src/bus/tp_bus.sv": "c8c49e4f52732bfe01b08818a988ff596e81e8decd66dafa5a1c47404e0f9428",
-   "src/core/tp_ncore.sv": "78238b1fae525f200681cc44d2059921c63923adb2b6400c52343a5b4822201b",
-   "src/core/tp_nregfile.sv": "6bd5754aea4f2bea34b4ee15a1c0cd7b175c5b3ddfe9977d823cafcc5e57e860",
+   "src/boot/tp_bootrom.sv": "ed2cc770fb7239cdabe8041cdae5734f650e1ecb68e36927f1a867ac006769b4",
+   "src/bus/qspi_ctrl.sv": "2c588a5eef3ae2bb512d372cc4f04cf901530fc11590e629bb6027c88dc29740",
+   "src/bus/tp_bus.sv": "d4952bc29530e89dc68a6aed4c7a31dcb3d1dcb5571579ae2f6f2225e3e00464",
+   "src/core/tp_ncore.sv": "38d0f55ca5ed31e9e3548c644c622d6c79096b3296fd7fb33a8b089b590887a5",
+   "src/core/tp_nregfile.sv": "09d6e11f07b673f51755a38a308f5d2edf0bdc9bcba88131bf019d48cdde7d54",
    "src/periph/tp_periph.sv": "4e03d33ef778b7c16813018834e31d1e2184896e36a4397fe2517664a1191a51",
    "src/periph/tp_uart.sv": "78ace14205063d0d561eafebfddce4e07de18e9eaf88a92be1a7e097acf79ba5",
    "src/sync/sync_capture.sv": "2a14d3051ed4d0f9c8d4c6158cb148cfe515bceb8111fc9da123d9b3f984a907",
-   "src/sync/sync_compare.sv": "979b57164e1255e6881f3e1526ea80ec914d5c096f3d8433f04869617fffa7a0",
+   "src/sync/sync_compare.sv": "906e497a6cff74d1842d599d2db29bedd40fc5a971828a5b69ff29fc9a545055",
    "src/sync/sync_event_fifo.sv": "8fbd9d34936c2624b9292253f31aa6ad31866a2c1c32879ca7a76ef24724c03a",
-   "src/sync/sync_timebase.sv": "c7a8d227e898022290a6fd1fade22e451c9b5adf532139151d7c8872ceb1f1ef",
-   "src/sync/sync_unit.sv": "7063a3b59bd7715cb3dbf95ccca771b2dd78e81fba995bd1c54eae5441270e50",
+   "src/sync/sync_timebase.sv": "87d599d0c74435307ca6f45290b608ac9e6fee0e42ccab91e2e8dd5ba3bb32f6",
+   "src/sync/sync_unit.sv": "3bb00c434bcdd053f9879807ac5365614040a1bed7c8e7ffd7cc1d3850dcc462",
+   "src/tp_drive.sv": "225c674410fb4615620c26e5aaea0222739363ec4f32183b87e7f8453c4abbbf",
    "src/tp_pkg.sv": "1c8167b387388377799f36d46499db1ab6034849828553cf241d7ca1215ced53",
    "src/tp_soc.sv": "2324c1ec52722979035ea481db4c1e2399e9e07ee6f41486fe5413dbe512fb44",
    "src/tt_um_normansrule_tiqora.sv": "6cbb8a2d7085554793ee8abaed1756dd5afa103a738b63fea86200ab675d8b5c"
   },
   "tool": "Yosys 0.33",
-  "total_hierarchical_um2": 52984.5664,
+  "total_hierarchical_um2": 55893.6064,
   "what": "sky130_fd_sc_hd cell area per module, hierarchical synthesis before placement (the flattened netlist the flow builds is smaller: synthesis optimizes across boundaries)"
  },
  "blocks": [
@@ -276,7 +279,7 @@
    ],
    "errors": "An instruction it does not implement is skipped and latches ILLEGAL (uo_out[6]); rd is not written. ECALL and EBREAK halt the core and raise HALT (uo_out[5]); only reset restarts it.",
    "example": "add x11, x9, x10 with 0x12345678 + 0x0FEDCBA9: eight clocks through one 4-bit adder, each nibble sums to 0x11 or 0x12 and carries into the next, giving 0x22222221 (the datapath tour).",
-   "ff_bits": 142,
+   "ff_bits": 174,
    "file": "src/core/tp_ncore.sv",
    "handshake": "imem: hold imem_req and the address until imem_rvalid. dmem: hold dmem_req, address, data and byte enables until dmem_rvalid. Xpulse: one-clock t_valid with t_op, t_sub, t_rs1, t_rs2; t_rdata returns in the same clock.",
    "latency": "18.3 clocks per instruction on straight-line code and 40.3 on bench_kernel (measured, v20 RTL simulation, make run PROG=... RUNARGS=+PROFILE). After a TWAIT deadline, software resumes 10 to 17 clocks later depending on the rotation phase (make latency).",
@@ -432,7 +435,7 @@
     "TWAIT: parked until a deadline",
     "HALT: after ECALL or EBREAK"
    ],
-   "stall": "Waits as long as the bus does. A load or store to an address no device decodes (for example 0x5000_0000) never gets dmem_rvalid, so the core waits in MEM until reset (checked by make tour).",
+   "stall": "Waits as long as the bus does. A load or store to an address no device decodes (for example 0x5000_0000) is answered at once with 0, and a fetch from one reads the all-zero word, which raises ILLEGAL (checked by make tour and make unmapped).",
    "summary": "Executes RV32E plus the eleven Xpulse timing instructions, four bits per clock, least significant nibble first.",
    "tests": [
     "isa",
@@ -451,7 +454,11 @@
     "modes"
    ],
    "category": "memory",
-   "children": [],
+   "children": [
+    "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core/u_rf/u_sela_drv",
+    "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core/u_rf/u_selb_drv",
+    "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core/u_rf/u_tap_drv"
+   ],
    "errors": "x0 is not stored; a write to x0 is dropped by the core.",
    "example": "At phase 3, qa shows bits 15:12 of register ra, for every register at once; an operation that starts at phase 0 sees nibbles 0 to 7 in order.",
    "ff_bits": 480,
@@ -529,9 +536,126 @@
     "tile",
     "modes"
    ],
+   "category": "memory",
+   "children": [],
+   "example": "Reading x5 on port A raises select line 5; its buffer drives the AND-OR gates of every tap bit, and each tap's buffer drives both read ports.",
+   "ff_bits": 0,
+   "file": "src/tp_drive.sv",
+   "line": 13,
+   "module": "tp_drive",
+   "params": {
+    "W": "15"
+   },
+   "path": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core/u_rf/u_sela_drv",
+   "port_notes": {
+    "a": "[W] the select or tap bits",
+    "x": "[W] the same bits, driven for the long wires across the array"
+   },
+   "ports": [
+    {
+     "dir": "input",
+     "name": "a",
+     "width": 15
+    },
+    {
+     "dir": "output",
+     "name": "x",
+     "width": 15
+    }
+   ],
+   "summary": "Strong buffers (sky130 buf_4) on the register file's one-hot read selects and its 15 nibble taps, which reach across the whole register array. Only the chip build has them; in simulation, formal and on the FPGA each is a plain wire.",
+   "tests": [
+    "unit",
+    "isa"
+   ],
+   "title": "Register-file read drivers"
+  },
+  {
+   "builds": [
+    "tile",
+    "modes"
+   ],
+   "category": "memory",
+   "children": [],
+   "example": "Reading x5 on port A raises select line 5; its buffer drives the AND-OR gates of every tap bit, and each tap's buffer drives both read ports.",
+   "ff_bits": 0,
+   "file": "src/tp_drive.sv",
+   "line": 13,
+   "module": "tp_drive",
+   "params": {
+    "W": "15"
+   },
+   "path": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core/u_rf/u_selb_drv",
+   "port_notes": {
+    "a": "[W] the select or tap bits",
+    "x": "[W] the same bits, driven for the long wires across the array"
+   },
+   "ports": [
+    {
+     "dir": "input",
+     "name": "a",
+     "width": 15
+    },
+    {
+     "dir": "output",
+     "name": "x",
+     "width": 15
+    }
+   ],
+   "summary": "Strong buffers (sky130 buf_4) on the register file's one-hot read selects and its 15 nibble taps, which reach across the whole register array. Only the chip build has them; in simulation, formal and on the FPGA each is a plain wire.",
+   "tests": [
+    "unit",
+    "isa"
+   ],
+   "title": "Register-file read drivers"
+  },
+  {
+   "builds": [
+    "tile",
+    "modes"
+   ],
+   "category": "memory",
+   "children": [],
+   "example": "Reading x5 on port A raises select line 5; its buffer drives the AND-OR gates of every tap bit, and each tap's buffer drives both read ports.",
+   "ff_bits": 0,
+   "file": "src/tp_drive.sv",
+   "line": 13,
+   "module": "tp_drive",
+   "params": {
+    "W": "60"
+   },
+   "path": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core/u_rf/u_tap_drv",
+   "port_notes": {
+    "a": "[W] the select or tap bits",
+    "x": "[W] the same bits, driven for the long wires across the array"
+   },
+   "ports": [
+    {
+     "dir": "input",
+     "name": "a",
+     "width": 60
+    },
+    {
+     "dir": "output",
+     "name": "x",
+     "width": 60
+    }
+   ],
+   "summary": "Strong buffers (sky130 buf_4) on the register file's one-hot read selects and its 15 nibble taps, which reach across the whole register array. Only the chip build has them; in simulation, formal and on the FPGA each is a plain wire.",
+   "tests": [
+    "unit",
+    "isa"
+   ],
+   "title": "Register-file read drivers"
+  },
+  {
+   "builds": [
+    "tile",
+    "modes"
+   ],
    "category": "control",
    "children": [],
-   "errors": "Device numbers 5 to 15 are unmapped. Nothing answers them, so the requester waits until reset (see the core's stall note). Address bits 27:24 are ignored.",
+   "errors": "Device numbers 5 to 15 are unmapped, and the boot ROM (4) has no data port. tp_bus answers those accesses itself, on the same clock: loads and fetches read 0, stores are dropped. A fetch of 0 raises ILLEGAL in the core. Address bits 27:24 are ignored.",
    "example": "A load from 0x3000_0004 (GPIO_IN) answers in the same clock; a load from 0x1000_0000 starts a QSPI RAM read and answers when it completes.",
    "ff_bits": 3,
    "file": "src/bus/tp_bus.sv",
@@ -1086,13 +1210,13 @@
    ],
    "category": "memory",
    "children": [],
-   "errors": "The PC side (sw/tpload.py) compares the checksum byte and reports a mismatch.",
-   "example": "Hold ui_in[7] high while releasing reset: the chip prints TP>, takes a length-prefixed program over the UART into RAM A, answers with a checksum and K, and jumps to 0x1000_0000.",
+   "errors": "The ROM compares the check word sent after the image and runs nothing if it differs (? then TP>); the PC side (sw/tpload.py) also compares the checksum byte.",
+   "example": "Hold ui_in[7] high while releasing reset: the chip prints TP>, takes a length-prefixed program over the UART into RAM A, checks its Fletcher-style check word, answers with a checksum and K, and jumps to 0x1000_0000.",
    "ff_bits": 0,
    "file": "src/boot/tp_bootrom.sv",
    "handshake": "Combinational table: data follows addr in the same clock.",
    "latency": "Zero clocks.",
-   "line": 11,
+   "line": 15,
    "module": "tp_bootrom",
    "params": {},
    "path": "tt_um_normansrule_tiqora/u_soc/u_rom",
@@ -1116,12 +1240,14 @@
    "stages": [
     "print TP>",
     "receive 4 length bytes, little endian",
+    "refuse a length over 8 MB with !",
     "receive the program into RAM A",
+    "receive the check word; if it differs, send ? and TP> again",
     "send the checksum byte and K",
     "jump to 0x1000_0000"
    ],
    "stall": "The program waits on the UART.",
-   "summary": "A 43-instruction bootloader at 0x4000_0000, generated by sw/mkboot.py and synthesized into plain logic.",
+   "summary": "A 60-instruction bootloader at 0x4000_0000, generated by sw/mkboot.py and synthesized into plain logic.",
    "tests": [
     "boot",
     "bridge"
@@ -1152,6 +1278,8 @@
     "DEPTH": "2",
     "FILTW": "0",
     "FRACW": "24",
+    "LATE": "1",
+    "NARM": "2",
     "NCH": "8",
     "NCMP": "2",
     "PTRW": "1",
@@ -1379,13 +1507,15 @@
    "children": [],
    "errors": "Wrap-safe within 2^31 ticks; a deadline more than 2^31 ticks away reads as already passed and fires at once.",
    "example": "TARM with now + 200: TRIG0 rises at the pin on the tick the timebase equals the deadline, and stays high 8 ticks (checked by make tour and make soc).",
-   "ff_bits": 114,
+   "ff_bits": 115,
    "file": "src/sync/sync_compare.sv",
    "handshake": "arm_we with arm_time and arm_sel; pulse_we fires channels at once.",
    "latency": "The pin edge lands on the programmed tick: zero ticks of jitter relative to the supplied clock.",
-   "line": 14,
+   "line": 20,
    "module": "sync_compare",
    "params": {
+    "LATE": "1",
+    "NARM": "2",
     "NCMP": "2",
     "PWW": "16"
    },
@@ -1455,6 +1585,11 @@
      "dir": "output",
      "name": "armed",
      "width": 2
+    },
+    {
+     "dir": "output",
+     "name": "late",
+     "width": 1
     }
    ],
    "reset": "Disarmed, deadlines 0, pulse width 8 ticks.",
@@ -1580,7 +1715,7 @@
    "children": [],
    "errors": "Wraps after 2^32 ticks (85.9 s at 50 MHz); the comparators and TWAIT are wrap-safe within 2^31 ticks.",
    "example": "TRATE with 2^23 (half of 2^24) makes the timebase run at 1.5 ticks per clock: every other clock it takes an extra tick.",
-   "ff_bits": 81,
+   "ff_bits": 82,
    "file": "src/sync/sync_timebase.sv",
    "handshake": "rate_we and adj_we are one-clock strobes.",
    "latency": "Same clock.",
@@ -3388,6 +3523,26 @@
    "const_bits": 0,
    "drivers": [
     {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_sync/u_cmp",
+     "port": "late"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc/u_sync",
+   "loads": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_sync",
+     "port": "status_out"
+    }
+   ],
+   "net": "late",
+   "width": 1
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
      "bits": 32,
      "block": "tt_um_normansrule_tiqora/u_soc/u_sync/u_time",
      "port": "now"
@@ -3470,7 +3625,7 @@
    "width": 1
   },
   {
-   "const_bits": 15,
+   "const_bits": 14,
    "drivers": [
     {
      "bits": 8,
@@ -3481,6 +3636,11 @@
      "bits": 2,
      "block": "tt_um_normansrule_tiqora/u_soc/u_sync/u_cmp",
      "port": "armed"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_sync/u_cmp",
+     "port": "late"
     },
     {
      "bits": 2,
@@ -3516,7 +3676,7 @@
      "port": "ovf_pin"
     },
     {
-     "bits": 17,
+     "bits": 18,
      "block": "tt_um_normansrule_tiqora/u_soc/u_sync",
      "port": "status_out"
     },
@@ -3788,18 +3948,19 @@
   "sources": {
    "src/accel/tp_mac.sv": "84363f09b3439807a68e4180db45bc77403b9447079f103ba9f608177025aee1",
    "src/accel/tp_simd.sv": "9402e7b46eacc351e09dbffd4a7b6be695621db7aa0aa8ca2218dfc2cc0d471c",
-   "src/boot/tp_bootrom.sv": "7c543243b98372361b1ee8b071fae004617e0c08a9e2edd2eb91b9bec6e18790",
-   "src/bus/qspi_ctrl.sv": "618677eba0c95636ac70bdc11c5ea951784d699bf37ba761fa1c598e82629605",
-   "src/bus/tp_bus.sv": "c8c49e4f52732bfe01b08818a988ff596e81e8decd66dafa5a1c47404e0f9428",
-   "src/core/tp_ncore.sv": "78238b1fae525f200681cc44d2059921c63923adb2b6400c52343a5b4822201b",
-   "src/core/tp_nregfile.sv": "6bd5754aea4f2bea34b4ee15a1c0cd7b175c5b3ddfe9977d823cafcc5e57e860",
+   "src/boot/tp_bootrom.sv": "ed2cc770fb7239cdabe8041cdae5734f650e1ecb68e36927f1a867ac006769b4",
+   "src/bus/qspi_ctrl.sv": "2c588a5eef3ae2bb512d372cc4f04cf901530fc11590e629bb6027c88dc29740",
+   "src/bus/tp_bus.sv": "d4952bc29530e89dc68a6aed4c7a31dcb3d1dcb5571579ae2f6f2225e3e00464",
+   "src/core/tp_ncore.sv": "38d0f55ca5ed31e9e3548c644c622d6c79096b3296fd7fb33a8b089b590887a5",
+   "src/core/tp_nregfile.sv": "09d6e11f07b673f51755a38a308f5d2edf0bdc9bcba88131bf019d48cdde7d54",
    "src/periph/tp_periph.sv": "4e03d33ef778b7c16813018834e31d1e2184896e36a4397fe2517664a1191a51",
    "src/periph/tp_uart.sv": "78ace14205063d0d561eafebfddce4e07de18e9eaf88a92be1a7e097acf79ba5",
    "src/sync/sync_capture.sv": "2a14d3051ed4d0f9c8d4c6158cb148cfe515bceb8111fc9da123d9b3f984a907",
-   "src/sync/sync_compare.sv": "979b57164e1255e6881f3e1526ea80ec914d5c096f3d8433f04869617fffa7a0",
+   "src/sync/sync_compare.sv": "906e497a6cff74d1842d599d2db29bedd40fc5a971828a5b69ff29fc9a545055",
    "src/sync/sync_event_fifo.sv": "8fbd9d34936c2624b9292253f31aa6ad31866a2c1c32879ca7a76ef24724c03a",
-   "src/sync/sync_timebase.sv": "c7a8d227e898022290a6fd1fade22e451c9b5adf532139151d7c8872ceb1f1ef",
-   "src/sync/sync_unit.sv": "7063a3b59bd7715cb3dbf95ccca771b2dd78e81fba995bd1c54eae5441270e50",
+   "src/sync/sync_timebase.sv": "87d599d0c74435307ca6f45290b608ac9e6fee0e42ccab91e2e8dd5ba3bb32f6",
+   "src/sync/sync_unit.sv": "3bb00c434bcdd053f9879807ac5365614040a1bed7c8e7ffd7cc1d3850dcc462",
+   "src/tp_drive.sv": "225c674410fb4615620c26e5aaea0222739363ec4f32183b87e7f8453c4abbbf",
    "src/tp_pkg.sv": "1c8167b387388377799f36d46499db1ab6034849828553cf241d7ca1215ced53",
    "src/tp_soc.sv": "2324c1ec52722979035ea481db4c1e2399e9e07ee6f41486fe5413dbe512fb44",
    "src/tt_um_normansrule_tiqora.sv": "6cbb8a2d7085554793ee8abaed1756dd5afa103a738b63fea86200ab675d8b5c"

@@ -9,7 +9,7 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "verify-audits, 2026-10-26",
+            "version": "main 3684851, 2026-10-27",
             "command": "make -C test sim",
             "result": "495 checks in 18 suites, plus 6 cocotb tests"
           }
@@ -19,7 +19,7 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "main, 2026-10-25",
+            "version": "main 3684851, 2026-10-27",
             "command": "make -C test act",
             "result": "37/37"
           }
@@ -29,9 +29,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "v20, 2026-10-18",
+            "version": "v23, 2026-12-12",
             "command": "make -C fpga/basys3 sim",
-            "result": "26 checks across 4 programs"
+            "result": "33 checks across 5 programs"
           }
         }
       ]
@@ -72,12 +72,12 @@
         {
           "step": "the same program on a real Basys 3",
           "state": "todo",
-          "next": "make bit && make prog in fpga/basys3, then read the USB serial port"
+          "next": "load build/qualify/tiqora_basys3_qualify.bit, run python3 fpga/basys3/qualify.py -p PORT, then make bit && make prog with modes_demo"
         },
         {
           "step": "full sky130 chip with the modes",
           "state": "todo",
-          "next": "70,679 µm² of cells (MODES=1 bash syn/area_sky130.sh), 62% of the 3x2 die; never tried in layout"
+          "next": "71,134 µm² of cells (MODES=1 bash syn/area_sky130.sh, main 3684851, 2026-10-27), 62% of the 3x2 die; never tried in layout"
         }
       ]
     },
@@ -89,9 +89,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "v20, 2026-10-18",
+            "version": "v23, 2026-12-12",
             "command": "make -C fpga/basys3 bit-open",
-            "result": "Yosys + nextpnr-xilinx + prjxray bitstream"
+            "result": "Yosys + nextpnr-xilinx + prjxray bitstream; clk50 102.49 MHz, PASS at 50 MHz"
           }
         },
         {
@@ -115,6 +115,26 @@
           }
         },
         {
+          "step": "qualification bitstream and its checker",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v23, 2026-12-12",
+            "command": "make -C fpga/basys3 bit-open-qualify",
+            "result": "bitstream built, clk50 PASS at 50 MHz; qualify.py self-test 8/8 and the program on the simulated board 7/7 (make -C test basys3-qualify)"
+          }
+        },
+        {
+          "step": "qualification program on the bitstream's netlist",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v24, 2026-12-13",
+            "command": "make -C fpga/basys3 netlist-qualify",
+            "result": "7/7 at the board pins: transcript exact, 5 TRIG0 pulses, 50 MHz timebase (Yosys 0.71)"
+          }
+        },
+        {
           "step": "Vivado bitstream",
           "state": "todo",
           "next": "make bit in fpga/basys3 on a machine with Vivado"
@@ -122,7 +142,7 @@
         {
           "step": "running on a real board",
           "state": "todo",
-          "next": "make prog in fpga/basys3, then check the LEDs and the serial port"
+          "next": "load build/qualify/tiqora_basys3_qualify.bit and run python3 fpga/basys3/qualify.py -p PORT; it writes qualify_report.md"
         }
       ]
     },
@@ -134,7 +154,7 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "verify-audits, Yosys 0.33, 2026-10-26",
+            "version": "main 3684851, Yosys 0.33, 2026-10-27",
             "command": "make -C test area",
             "result": "50,965 µm², 1191 flip-flops: 44% of 3x2, with the cells this design's flow excludes (src/synth_exclude.cells) removed"
           }
@@ -144,9 +164,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "PR #4 7bee2a9, LibreLane 3.0.14",
-            "command": "GitHub run 40213473443: gds and gl_test",
-            "result": "clean GDS at 3x2, placement density 50; cocotb passes on the routed netlist"
+            "version": "main 3684851, LibreLane 3.0.14",
+            "command": "GitHub run 40431523830: gds and gl_test",
+            "result": "GDS at 3x2, placement density 50: the flow reports DRC, LVS and antenna passed; cocotb passes on the routed netlist"
           }
         },
         {
@@ -154,8 +174,8 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "PR #4 7bee2a9",
-            "command": "GitHub run 40213473443: precheck",
+            "version": "main 3684851",
+            "command": "GitHub run 40431523830: precheck",
             "result": "pass"
           }
         }
@@ -169,9 +189,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "main, Yosys 0.33, 2026-10-25",
+            "version": "branch timing-speed-2 6966205, Yosys 0.70, 2026-11-02",
             "command": "make -C test timing",
-            "result": "worst path 12.57 ns at ss_100C_1v60 (6.17 ns typical), budget 20 ns, before wire delay"
+            "result": "worst path 8.98 ns at ss_100C_1v60 (4.68 ns typical), budget 20 ns, before wire delay (main 3684851: 12.45 ns / 6.04 ns)"
           }
         },
         {
@@ -179,21 +199,20 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "main, 2026-10-25",
+            "version": "v27, Yosys 0.33, 2026-12-18",
             "command": "make -C test gl",
-            "result": "5 pass, 1 skipped by design"
+            "result": "6 pass, 1 skipped by design (the timebase now also checked from the pins alone)"
           }
         },
         {
           "step": "signoff timing after routing",
-          "state": "doing",
+          "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "verify-audits with the event-loss fix, src/config.json, LibreLane 3.0.14, 2026-10-27",
-            "command": "local LibreLane run (librelane src/config.json)",
-            "result": "setup +6.87 ns typical, -0.98 ns nom_ss, -1.52 ns max_ss (51 paths); hold met (worst +0.10 ns); DRC 0, LVS 0, antenna 0"
-          },
-          "next": "accepted 2026-10-26: rated about 46 MHz at the slowest corner; shorten the boot-ROM fetch path (pc to ROM to read data) only if 50 MHz there is needed"
+            "version": "branch tapeout-audit 476dc44, 2026-11-17, LibreLane 3.0.14, open_pdks 8afc8346",
+            "command": "GitHub run 44119238814: gds, signoff timing per corner",
+            "result": "setup +8.11 ns typical, +1.46 ns nom_ss, +1.28 ns max_ss (0 violations); hold met (worst +0.178 ns); 0 slew, cap and fanout violations; DRC 0, LVS 0, antenna 0; signoff audit 7/7; precheck and gl_test pass"
+          }
         }
       ]
     },
@@ -201,9 +220,19 @@
       "name": "Silicon",
       "steps": [
         {
+          "step": "bring-up ladder against a simulated demo board",
+          "state": "done",
+          "evidence": {"label": "measured", "version": "v26, 2026-12-17", "command": "make -C test bridge", "result": "tpboot.py's seven rungs pass on a good simulated chip and stop at the right rung, with its likely cause, for a fault at each one; 32 checks"}
+        },
+        {
+          "step": "bring-up ladder at the RTL pins",
+          "state": "done",
+          "evidence": {"label": "measured", "version": "v26, 2026-12-17", "command": "make -C test demoboard", "result": "the qualification program loaded through the boot ROM at 9600 baud, its transcript exact, TRIG0 pulsed 5 times, the timebase matching the clock, a pin held 5000 clocks captured as two events exactly 5000 ticks apart; 11 checks"}
+        },
+        {
           "step": "shuttle submission",
           "state": "todo",
-          "next": "the owner's step; a clean GDS and pre-flight exist at 3x2, and routed timing misses the slowest corner by 1.52 ns (rated about 46 MHz there)"
+          "next": "the owner's step; a clean GDS and pre-flight exist at 3x2, and routed timing meets 50 MHz at every corner"
         },
         {
           "step": "first chip tested",

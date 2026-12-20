@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""audit_mutants.py — break the RTL on purpose and show the audit checks fail.
+
+Each mutant is one textual edit to one source file. The script copies the
+repository to a scratch directory, applies the edit, runs the make target
+that should catch it, and counts the mutant as caught only if that target
+exits non-zero. The original tree is never touched.
+
+    python3 audit_mutants.py            # run every mutant
+    python3 audit_mutants.py -k late    # only mutants whose name contains "late"
+
+A mutant whose edit no longer applies (the source changed) is a failure too,
+so the list cannot rot silently.
+"""
+import os, shutil, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+# (name, file, old text, new text, make target in test/)
+#
+# Not listed, because it is equivalent: keeping qspi_ctrl's stream_open
+# through reset. A stream only continues when the address also equals
+# next_seq_addr, which reset sets to 0xFFFFFF, and the wake-up read that
+# follows every reset reopens the stream itself; no test can tell.
+# Likewise the UART's tsh alone (the line shows it only while tbits is
+# non-zero, and a new byte reloads it) or tbits alone (tsh resets to all
+# ones, so the rest of the byte goes out as idle-high bits): the mutant
+# below keeps both, which does put the half-sent byte back on the line.
+MUTANTS = [
+    ("coverage: a slowed timebase ignores its fraction carry",
+     "src/sync/sync_timebase.sv",
+     "if (rate_neg) step = frac_co ? 32'd0 : 32'd1;",
+     "if (rate_neg) step = 32'd1;",
+     "unit"),
+    ("coverage: the TRATE sign bit is dropped (a slow-down speeds up)",
+     "src/sync/sync_timebase.sv",
+     "rate_neg <= rate_in[31];",
+     "rate_neg <= 1'b0;",
+     "unit"),
+    ("reset: a deadline stays armed through reset",
+     "src/sync/sync_compare.sv",
+     "armed[i]       <= 1'b0;\n                    deadline_m1[i] <= 32'hFFFF_FFFF;",
+     "armed[i]       <= (armed[i] === 1'b1);\n                    deadline_m1[i] <= 32'hFFFF_FFFF;",
+     "reset"),
+    ("reset: a trigger pulse carries on through reset",
+     "src/sync/sync_compare.sv",
+     "pulse_cnt[i] <= '0;",
+     "pulse_cnt[i] <= $isunknown(pulse_cnt[i]) ? '0 : pulse_cnt[i];",
+     "reset"),
+    ("reset: the event queue keeps its contents",
+     "src/sync/sync_event_fifo.sv",
+     "cnt      <= '0;",
+     "cnt      <= $isunknown(cnt) ? '0 : cnt;",
+     "reset"),
+    ("reset: the timebase keeps counting from where it was",
+     "src/sync/sync_timebase.sv",
+     "now      <= 32'd0;",
+     "now      <= $isunknown(now) ? 32'd0 : now;",
+     "reset"),
+    ("reset: the UART keeps sending a half-sent byte",
+     "src/periph/tp_uart.sv",
+     "tbits <= 4'd0;\n            tsh   <= 10'h3FF;",
+     "tbits <= $isunknown(tbits) ? 4'd0 : tbits;\n            tsh   <= $isunknown(tsh) ? 10'h3FF : tsh;",
+     "reset"),
+    ("reset: flash chip select stays where it was",
+     "src/bus/qspi_ctrl.sv",
+     "cs_flash_n    <= 1'b1;",
+     "cs_flash_n    <= $isunknown(cs_flash_n) ? 1'b1 : cs_flash_n;",
+     "reset"),
+    ("reset: RAM chip select stays where it was",
+     "src/bus/qspi_ctrl.sv",
+     "cs_ram_n      <= 1'b1;\n            sck",
+     "cs_ram_n      <= $isunknown(cs_ram_n) ? 1'b1 : cs_ram_n;\n            sck",
+     "reset"),
+    ("reset: pins keep the program's function select",
+     "src/periph/tp_periph.sv",
+     "gpio_sel <= 8'hFF;",
+     "gpio_sel <= $isunknown(gpio_sel) ? 8'hFF : gpio_sel;",
+     "reset"),
+    ("syncdiff: trigger pulse one tick short",
+     "src/sync/sync_compare.sv",
+     "if (fire)                        pulse_cnt[i] <= pw;",
+     "if (fire)                        pulse_cnt[i] <= pw - 1'b1;",
+     "syncdiff"),
+    ("syncdiff: TPOP returns the head even when the queue is empty",
+     "src/sync/sync_unit.sv",
+     "tp_pkg::TF3_POP:  t_rdata = fifo_empty ? 32'd0 : fifo_rdata;",
+     "tp_pkg::TF3_POP:  t_rdata = fifo_rdata;",
+     "syncdiff"),
+    # The core's datapath against random programs (make isarand, sw/mkrandisa.py).
+    # The first two slipped past the fixed program of make isa until
+    # 2026-12-01 (its LH values had bit 15 equal to bit 7, its register
+    # shifts were all by 4); mkisa.py now has a named case for each.
+    ("isarand: a register shift drops rs2 bit 4 (shifts of 16+ wrong)",
+     "src/core/tp_ncore.sv", "shamt[4] <= rs2_n[0];", "shamt[4] <= 1'b0;", "isarand"),
+    ("isa: a register shift drops rs2 bit 4 (shifts of 16+ wrong)",
+     "src/core/tp_ncore.sv", "shamt[4] <= rs2_n[0];", "shamt[4] <= 1'b0;", "isa"),
+    ("isarand: LH sign-extends from bit 7",
+     "src/core/tp_ncore.sv", "{{16{ld_half[15]}}, ld_half}", "{{16{ld_half[7]}}, ld_half}", "isarand"),
+    ("isa: LH sign-extends from bit 7",
+     "src/core/tp_ncore.sv", "{{16{ld_half[15]}}, ld_half}", "{{16{ld_half[7]}}, ld_half}", "isa"),
+    ("isarand: SRA fills from bit 30",
+     "src/core/tp_ncore.sv", "ir[30] && mdr[31];", "ir[30] && mdr[30];", "isarand"),
+    ("isarand: signed compare takes the sign of b",
+     "src/core/tp_ncore.sv", "? a_n[3] : sum_n[3];", "? b_n[3] : sum_n[3];", "isarand"),
+    ("isarand: SH to the upper half enables the wrong lanes",
+     "src/core/tp_ncore.sv", "dmem_be = mar[1] ? 4'b1100 : 4'b0011;", "dmem_be = mar[0] ? 4'b1100 : 4'b0011;", "isarand"),
+    ("isarand: LH/LHU picks the half with address bit 0",
+     "src/core/tp_ncore.sv", "assign ld_half = mar[1] ?", "assign ld_half = mar[0] ?", "isarand"),
+    ("isarand: a 4-bit shift step fills one zero",
+     "src/core/tp_ncore.sv", "{{4{sh_fill}}, mdr[31:4]}", "{{3{sh_fill}}, 1'b0, mdr[31:4]}", "isarand"),
+    # sw/tp_apps.h at the pins (make apps): the chip's capture and trigger
+    # hardware, and the library's own error reporting.
+    ("apps: an event's edge-direction bit is inverted",
+     "src/sync/sync_capture.sv", "assign evt_rise = rise;", "assign evt_rise = ~rise;", "apps"),
+    ("apps: both-edge capture takes rising edges only",
+     "src/sync/sync_capture.sv", "assign evt      = en & (both ? (rise | falling)",
+     "assign evt      = en & (1'b0 ? (rise | falling)", "apps"),
+    ("apps: trigger pulse one tick long",
+     "src/sync/sync_compare.sv",
+     "if (fire)                        pulse_cnt[i] <= pw;",
+     "if (fire)                        pulse_cnt[i] <= pw + 1'b1;",
+     "apps"),
+    ("apps: tp_pulse_train ignores the LATE flag",
+     "sw/tp_apps.h", "return !TP_STAT_LATE(tp_stat());", "return 1;", "apps"),
+    ("apps: tp_wave_from_edges accepts two edges alike in a row",
+     "sw/tp_apps.h", "if (pol == prev_pol) return TP_WAVE_LOST;", "if (0) return TP_WAVE_LOST;", "apps"),
+    # Board qualification (make basys3-qualify): the program on the simulated
+    # board, and the host checker against its simulated board.
+    ("qualify: the train fires four pulses, not five",
+     "sw/examples/basys3_qualify.c", "tp_pulse_train(0, tp_time() + 2000u, 1000u, 100u, 5u)",
+     "tp_pulse_train(0, tp_time() + 2000u, 1000u, 100u, 4u)", "basys3-qualify"),
+    ("qualify: 't' answers with half the timebase (a clock off by two)",
+     "sw/examples/basys3_qualify.c", 'tp_printf("t %u\\n", (unsigned)now);',
+     'tp_printf("t %u\\n", (unsigned)(now >> 1));', "basys3-qualify"),
+    ("qualify: the RAM pattern is never written (the read-back must notice)",
+     "sw/examples/basys3_qualify.c", "RAM_TEST[i] = 0x9E3779B9u * (i + 1u);",
+     "RAM_TEST[i] = 0u;", "basys3-qualify"),
+    ("qualify: the checker accepts any board clock",
+     "fpga/basys3/qualify.py", "ok = abs(rate / CLOCK_HZ - 1) <= tol", "ok = True", "basys3-qualify"),
+    ("qualify: the checker accepts any transcript that starts right",
+     "fpga/basys3/qualify.py", "same = transcript == QUAL_EXPECT",
+     'same = transcript.startswith("QUAL 1")', "basys3-qualify"),
+    # Silicon bring-up ladder: tpboot.py's ladder against its simulated demo
+    # board (make bridge), and the program loaded through the boot ROM at the
+    # pins (make demoboard).
+    ("bringup: the RAM program fires four TRIG0 pulses, not five (counted at the pin)",
+     "sw/examples/basys3_qualify.c", "tp_pulse_train(0, tp_time() + 2000u, 1000u, 100u, 5u)",
+     "tp_pulse_train(0, tp_time() + 2000u, 1000u, 100u, 4u)", "demoboard"),
+    ("bringup: the program moves the UART off the boot ROM's divider",
+     "sw/examples/basys3_qualify.c", "UART_DIV = BAUD_DIV;", "UART_DIV = BAUD_DIV + 4u;", "demoboard"),
+    ("bringup: tpboot.py's expected transcript drifts from qualify.py's",
+     "sw/demoboard/tpboot.py", '    "fib 144\\n"', '    "fib 145\\n"', "bridge"),
+    ("bringup: the clock rung accepts any clock",
+     "sw/demoboard/tpboot.py", "CLOCK_TOL = 0.01", "CLOCK_TOL = 1.0", "bridge"),
+    ("bringup: the ladder climbs on past a failed pins rung",
+     "sw/demoboard/tpboot.py", """"TX %d, HALT %d, ILLEGAL %d (want 1, 0, 0)" % (tx, halt, illegal)):
+        return results""", """"TX %d, HALT %d, ILLEGAL %d (want 1, 0, 0)" % (tx, halt, illegal)):
+        pass""", "bridge"),
+    ("bringup: the program rung accepts any transcript that starts right",
+     "sw/demoboard/tpboot.py", 'if not rung("program", transcript == QUAL_EXPECT,',
+     'if not rung("program", transcript.startswith("QUAL 1"),', "bridge"),
+    ("bringup: the capture rung accepts the two edges in either order",
+     "sw/demoboard/tpboot.py", 'if [e[0] for e in ev] != ["R", "F"] or len(lines) != 3:',
+     'if sorted(e[0] for e in ev) != ["F", "R"] or len(lines) != 3:', "bridge"),
+    ("bringup: the capture rung ignores how far apart the edges are stamped",
+     "sw/demoboard/tpboot.py", "if abs((ev[1][1] - ev[0][1]) - want) > CLOCK_TOL * want + CAPTURE_SLACK_US * per_us:",
+     "if False:", "bridge"),
+    ("bringup: the program captures rising edges only (checked at the pins)",
+     "sw/examples/basys3_qualify.c", "tp_cfg((1u << CAP_CH) | (1u << 16));", "tp_cfg(1u << CAP_CH);", "demoboard"),
+    ("qualify: the program captures on the wrong input (checked at the Basys 3 pins)",
+     "sw/examples/basys3_qualify.c", "#define CAP_CH 4u", "#define CAP_CH 5u", "basys3-qualify"),
+    ("fpga: the board ignores BTNC (reset pressed mid-qualification)",
+     "fpga/basys3/basys3_top.sv", "wire rst_n = (por == 8'hFF) && !btn_sync[3];",
+     "wire rst_n = (por == 8'hFF);", "basys3-qualify"),
+    ("gl: the timebase skips one tick (checked from the pins alone)",
+     "src/sync/sync_timebase.sv", "now <= adj_we ? now_adj : now_step;",
+     "now <= adj_we ? now_adj : (now == 32'd500 ? now + 32'd2 : now_step);", "timebase-pins"),
+    ("gl: the timebase stands still for one clock (checked from the pins alone)",
+     "src/sync/sync_timebase.sv", "now <= adj_we ? now_adj : now_step;",
+     "now <= adj_we ? now_adj : (now == 32'd500 ? now : now_step);", "timebase-pins"),
+]
+
+
+def run(sel=None):
+    caught = total = 0
+    for name, path, old, new, target in MUTANTS:
+        if sel and sel not in name:
+            continue
+        total += 1
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = os.path.join(tmp, "r")
+            shutil.copytree(ROOT, dst, ignore=shutil.ignore_patterns(".git", "*.vvp", "*.vcd", "runs"))
+            f = os.path.join(dst, path)
+            src = open(f).read()
+            if src.count(old) != 1:
+                print(f"  FAIL  {name}: the edit does not apply to {path} ({src.count(old)} matches)")
+                continue
+            open(f, "w").write(src.replace(old, new))
+            r = subprocess.run(["make", "-C", os.path.join(dst, "test"), target],
+                               capture_output=True, text=True, errors="replace")
+            ok = r.returncode != 0
+            caught += ok
+            out = (r.stdout + r.stderr).splitlines()
+            fl = [l.strip() for l in out if l.strip().startswith("FAIL")]
+            why = "\n          ".join(fl[:4]) if fl else (out[-1].strip() if out else "")
+            print(f"  {'caught' if ok else 'FAIL  missed'}: {name} (make {target})")
+            if ok:
+                print(f"          {why}")
+    print(f"\naudit mutants: {caught} of {total} caught")
+    print("AUDIT MUTANTS PASSED" if caught == total and total else "AUDIT MUTANTS FAILED")
+    return caught == total and total > 0
+
+
+if __name__ == "__main__":
+    sel = sys.argv[2] if sys.argv[1:2] == ["-k"] else None
+    sys.exit(0 if run(sel) else 1)

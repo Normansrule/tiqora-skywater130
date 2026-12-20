@@ -8,6 +8,10 @@
 #   make bit-open       bitstream without Vivado: Yosys + nextpnr-xilinx + prjxray (build/open)
 #   make netlist        C self-test on the synthesized netlist, board pins only (~10 min)
 #   make record         the demo run again, recorded by rec_basys3.sv for docs/tools/fpga_media.py
+#   make sim-qualify    the board qualification program, driven as qualify.py drives a real board
+#   make qualify-selftest  qualify.py against a simulated board, good and broken (no hardware)
+#   make bit-open-qualify  the qualification bitstream, open flow (build/qualify)
+#   make netlist-qualify   the qualification program on the synthesized netlist, board pins only
 #
 #   PROG=../../sw/examples/basys3_demo.c   the program for `make image`
 #   PMOD=1                                 use the real QSPI Pmod on JA instead of the emulator
@@ -17,7 +21,7 @@ ROOT   = ../..
 SRC    = $(ROOT)/src
 # The FPGA build includes the CPU / GPU / TPU modes (src/accel, TIQORA_MODES).
 DEFS   = -DTIQORA_MODES
-RTL    = $(SRC)/tp_pkg.sv $(SRC)/accel/tp_simd.sv $(SRC)/accel/tp_mac.sv $(SRC)/core/tp_nregfile.sv $(SRC)/core/tp_ncore.sv \
+RTL    = $(SRC)/tp_pkg.sv $(SRC)/accel/tp_simd.sv $(SRC)/accel/tp_mac.sv $(SRC)/tp_drive.sv $(SRC)/core/tp_nregfile.sv $(SRC)/core/tp_ncore.sv \
          $(SRC)/sync/sync_timebase.sv $(SRC)/sync/sync_capture.sv $(SRC)/sync/sync_event_fifo.sv \
          $(SRC)/sync/sync_compare.sv $(SRC)/sync/sync_unit.sv $(SRC)/periph/tp_uart.sv \
          $(SRC)/periph/tp_periph.sv $(SRC)/boot/tp_bootrom.sv $(SRC)/bus/tp_bus.sv \
@@ -36,7 +40,8 @@ LIBS = $(ROOT)/sw/crt0.S $(ROOT)/sw/lib/rt.c $(ROOT)/sw/lib/tp_printf.c
 TOBYTES = python3 -c "import sys; d=open(sys.argv[1],'rb').read(); assert len(d)<=32768, 'image larger than the 32 KiB flash'; d+=b'\\xff'*(32768-len(d)); open(sys.argv[2],'w').write('\n'.join('%02x'%b for b in d)+'\n')"
 TOWORDS = python3 -c "import sys; d=open(sys.argv[1],'rb').read(); d+=b'\0'*((-len(d))%4); open(sys.argv[2],'w').write('\n'.join('%08x'%int.from_bytes(d[i:i+4],'little') for i in range(0,len(d),4))+'\n')"
 
-.PHONY: sim-modes netlist-modes sim image bit prog resources clean bit-open netlist record
+.PHONY: sim-modes netlist-modes sim image bit prog resources clean bit-open netlist record \
+        sim-qualify qualify-selftest bit-open-qualify netlist-qualify
 image:
 	$(ZCC) $(CF) -T $(ROOT)/sw/link.ld -Wl,--gc-sections -o flash.elf $(LIBS) $(PROG)
 	python3 $(ROOT)/sw/rv32e_check.py --modes flash.elf
@@ -56,6 +61,7 @@ sim:
 	$(ZOBJ) -O binary sim.elf sim.bin && $(TOBYTES) sim.bin sim_flash.mem
 	vvp -n tb_basys3.vvp +MODE=demo | grep -v "^VCD\|readmemh"
 	$(MAKE) --no-print-directory sim-modes
+	$(MAKE) --no-print-directory sim-qualify
 
 # the demo run of `make sim`, with rec_basys3.sv writing down what the board shows
 record:
@@ -74,6 +80,28 @@ sim-modes:
 	vvp -n tb_basys3.vvp +MODE=modes | grep -v "^VCD\|readmemh"
 	python3 $(ROOT)/sw/check_modes_demo.py modes_uart.txt
 
+# basys3_qualify.c driven the way qualify.py drives the board; the 'q'
+# transcript must equal qualify.py's QUAL_EXPECT, character for character.
+sim-qualify:
+	@sh $(ROOT)/test/iv.sh -g2012 $(DEFS) -o tb_basys3.vvp -s tb_basys3 $(RTL) $(FPGA) tb_basys3.sv
+	$(ZCC) $(CF) -DBAUD_DIV=8 -DHALF_SECOND=40000u -T $(ROOT)/sw/link.ld -Wl,--gc-sections -o sim.elf $(LIBS) $(ROOT)/sw/examples/basys3_qualify.c
+	python3 $(ROOT)/sw/rv32e_check.py --modes sim.elf
+	$(ZOBJ) -O binary sim.elf sim.bin && $(TOBYTES) sim.bin sim_flash.mem
+	python3 qualify.py --expect > qual_expect.txt
+	vvp -n tb_basys3.vvp +MODE=qualify +EXPECT=qual_expect.txt | grep -v "^VCD\|readmemh"
+
+qualify-selftest:
+	python3 qualify.py --selftest
+
+# The qualification bitstream: basys3_qualify.c at the real baud rate in the
+# emulated flash, through the same open flow as bit-open.
+bit-open-qualify:
+	mkdir -p build/qualify
+	$(ZCC) $(CF) -T $(ROOT)/sw/link.ld -Wl,--gc-sections -o build/qualify/qualify.elf $(LIBS) $(ROOT)/sw/examples/basys3_qualify.c
+	python3 $(ROOT)/sw/rv32e_check.py --modes build/qualify/qualify.elf
+	$(ZOBJ) -O binary build/qualify/qualify.elf build/qualify/qualify.bin && $(TOBYTES) build/qualify/qualify.bin build/qualify/flash.mem
+	$(MAKE) --no-print-directory bit-open OPEN_DIR=build/qualify OPEN_MEM=build/qualify/flash.mem OPEN_BIT=tiqora_basys3_qualify.bit
+
 bit: flash.mem
 	vivado -mode batch -nojournal -nolog -source build.tcl -tclargs $(PMOD)
 flash.mem:
@@ -90,7 +118,7 @@ resources:
 	  python3 resources.py /tmp/tp_xc7.log
 
 clean:
-	rm -rf *.vvp *.elf *.bin modes_uart.txt sim_flash.mem sim_ram.hex .zig-cache-fpga build
+	rm -rf *.vvp *.elf *.bin modes_uart.txt qual_expect.txt sim_flash.mem sim_ram.hex .zig-cache-fpga build
 
 # ---- open-source flow (no Vivado) ----------------------------------------
 # Tool locations; the defaults assume everything is on PATH or next to this file.
@@ -107,19 +135,29 @@ FASM_PYTHON ?= python3
 UNISIMS    ?= XilinxUnisimLibrary/verilog/src
 YSHARE      = $(shell $(YOSYS)-config --datdir)
 PART        = xc7a35tcpg236-1
+CLK50_NS    = 20.000
+CLK50_MHZ   = $(shell python3 -c 'print("%.2f" % (1000/$(CLK50_NS)))')
 ABS         = $(abspath $(RTL) $(FPGA))
 
+OPEN_DIR ?= build/open
+OPEN_MEM ?= flash.mem
+OPEN_BIT ?= tiqora_basys3.bit
 bit-open: flash.mem
-	mkdir -p build/open
-	{ echo 'read_verilog -sv -DSYNTHESIS $(DEFS) $(ABS)'; cat open/map.ys; echo 'tee -o utilization.txt stat'; echo 'write_json basys3.json'; } > build/open/bit.ys
-	cp flash.mem build/open/flash.mem
-	cd build/open && $(YOSYS) -q -l synth.log bit.ys > /dev/null
-	$(NEXTPNR) --chipdb $(CHIPDB) --xdc basys3.xdc --json build/open/basys3.json --fasm build/open/basys3.fasm --seed 1 -l build/open/pnr.log
-	$(FASM_PYTHON) $(PRJXRAY)/utils/fasm2frames.py --db-root $(PRJXRAY_DB) --part $(PART) --sparse build/open/basys3.fasm build/open/basys3.frames
+	mkdir -p $(OPEN_DIR)
+	{ echo 'read_verilog -sv -DSYNTHESIS $(DEFS) $(ABS)'; cat open/map.ys; echo 'tee -o utilization.txt stat'; echo 'write_json basys3.json'; } > $(OPEN_DIR)/bit.ys
+	[ "$(OPEN_MEM)" = "$(OPEN_DIR)/flash.mem" ] || cp $(OPEN_MEM) $(OPEN_DIR)/flash.mem
+	cd $(OPEN_DIR) && $(YOSYS) -q -l synth.log bit.ys > /dev/null
+	@# nextpnr-xilinx ignores create_generated_clock (Vivado's clk50 line in
+	@# basys3.xdc), so the open flow gets clk50 as a plain 20 ns clock on its net.
+	{ cat basys3.xdc; echo 'create_clock -period $(CLK50_NS) -name clk50 [get_nets clk50]'; } > $(OPEN_DIR)/open.xdc
+	$(NEXTPNR) --chipdb $(CHIPDB) --xdc $(OPEN_DIR)/open.xdc --json $(OPEN_DIR)/basys3.json --fasm $(OPEN_DIR)/basys3.fasm --seed 1 -l $(OPEN_DIR)/pnr.log
+	$(FASM_PYTHON) $(PRJXRAY)/utils/fasm2frames.py --db-root $(PRJXRAY_DB) --part $(PART) --sparse $(OPEN_DIR)/basys3.fasm $(OPEN_DIR)/basys3.frames
 	$(PRJXRAY)/build/tools/xc7frames2bit --part_file $(PRJXRAY_DB)/$(PART)/part.yaml --part_name $(PART) \
-	    --frm_file build/open/basys3.frames --output_file build/open/tiqora_basys3.bit
-	@grep "Max frequency" build/open/pnr.log | tail -1
-	@echo "build/open/tiqora_basys3.bit: open-source flow, not Vivado sign-off"
+	    --frm_file $(OPEN_DIR)/basys3.frames --output_file $(OPEN_DIR)/$(OPEN_BIT)
+	@grep "Max frequency for clock *'clk50'" $(OPEN_DIR)/pnr.log | tail -1 | tee $(OPEN_DIR)/fmax.txt
+	@grep -q "PASS at $(CLK50_MHZ) MHz" $(OPEN_DIR)/fmax.txt || { echo "FAIL  clk50 was not checked at $(CLK50_MHZ) MHz"; exit 1; }
+	@sha256sum $(OPEN_DIR)/$(OPEN_BIT) | tee $(OPEN_DIR)/$(OPEN_BIT).sha256
+	@echo "$(OPEN_DIR)/$(OPEN_BIT): open-source flow, not Vivado sign-off"
 
 # The same synthesis as bit-open, but with the C self-test in flash; the
 # netlist is simulated with only the board pins visible (tb_pins.sv).
@@ -135,6 +173,23 @@ netlist:
 	@sh $(ROOT)/test/iv.sh -g2012 -o build/netlist/gls.vvp -s tb_pins -s glbl open/tb_pins.sv build/netlist/netlist_hw.v \
 	    build/netlist/cells_sim.v build/netlist/cells_xtra.v $(UNISIMS)/unisims/RAMB18E1.v $(UNISIMS)/unisims/RAMB36E1.v $(UNISIMS)/glbl.v
 	vvp -n build/netlist/gls.vvp
+
+# The board qualification program on the same netlist, at the board pins,
+# driven the way qualify.py drives a real board (open/tb_pins_qualify.sv).
+netlist-qualify:
+	mkdir -p build/netlist_qualify
+	$(ZCC) $(CF) -DBAUD_DIV=8 -DHALF_SECOND=40000u -T $(ROOT)/sw/link.ld -Wl,--gc-sections -o build/netlist_qualify/q.elf $(LIBS) $(ROOT)/sw/examples/basys3_qualify.c
+	python3 $(ROOT)/sw/rv32e_check.py --modes build/netlist_qualify/q.elf
+	$(ZOBJ) -O binary build/netlist_qualify/q.elf build/netlist_qualify/q.bin && $(TOBYTES) build/netlist_qualify/q.bin build/netlist_qualify/flash.mem
+	python3 qualify.py --expect > build/netlist_qualify/expect.txt
+	{ echo 'read_verilog -sv -DSYNTHESIS $(DEFS) $(ABS)'; cat open/map.ys; echo 'write_verilog -noattr netlist.v'; } > build/netlist_qualify/sim.ys
+	cd build/netlist_qualify && $(YOSYS) -q -l synth.log sim.ys > /dev/null
+	python3 open/xfix.py build/netlist_qualify/netlist.v build/netlist_qualify/netlist_hw.v
+	python3 open/strip_cells.py $(YSHARE)/xilinx/cells_sim.v build/netlist_qualify/cells_sim.v RAMB18E1 RAMB36E1
+	python3 open/strip_cells.py $(YSHARE)/xilinx/cells_xtra.v build/netlist_qualify/cells_xtra.v RAMB18E1 RAMB36E1
+	@sh $(ROOT)/test/iv.sh -g2012 -o build/netlist_qualify/gls.vvp -s tb_pins_qualify -s glbl open/tb_pins_qualify.sv build/netlist_qualify/netlist_hw.v \
+	    build/netlist_qualify/cells_sim.v build/netlist_qualify/cells_xtra.v $(UNISIMS)/unisims/RAMB18E1.v $(UNISIMS)/unisims/RAMB36E1.v $(UNISIMS)/glbl.v
+	vvp -n build/netlist_qualify/gls.vvp +EXPECT=build/netlist_qualify/expect.txt
 
 # The CPU -> GPU -> TPU -> CPU demo on the same netlist, at the board pins.
 # The expected transcript comes from sw/modes_model.py, not from the RTL.

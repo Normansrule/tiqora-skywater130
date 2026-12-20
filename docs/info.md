@@ -1,11 +1,11 @@
 # Tiqora — a RISC-V microcontroller the size of a grain of salt
 
-**RISC-V RV32E · Tiny Tapeout 2×2 tiles · SkyWater 130 nm · runs on a Basys 3 FPGA (Artix-7)**
+**RISC-V RV32E · Tiny Tapeout 3 × 2 tiles · SkyWater 130 nm · runs on a Basys 3 FPGA (Artix-7)**
 
 ![Zooming from the whole Tiqora chip down to single transistors: the whole tile, one block, single cells](images/zoom_steps.png)
 
-<sub>From the whole chip to single transistors: the design's ~5,500 real sky130 logic cells,
-drawn from SkyWater's own cell geometry with KLayout (`docs/tools/zoom_animation.py`, stills by `docs/tools/datasheet_stills.py`).</sub>
+<sub>From the whole chip to single transistors: the design's 5,953 real sky130 logic cells,
+packed into rows by a script (an illustration, not the routed placement), drawn from SkyWater's own cell geometry with KLayout (`docs/tools/zoom_animation.py`, stills by `docs/tools/datasheet_stills.py`).</sub>
 
 > **Tiqora was called TinyPulse until October 2026.** Old links redirect; the C API, opcodes,
 > register map and bootloader protocol are unchanged, and `#include "tinypulse.h"` still works.
@@ -28,31 +28,30 @@ delay are separate matters), and can be disciplined to an external reference.
 | **Timing** | 32-bit timebase with rate trim · 2 deadline triggers · 8 capture channels · event queue |
 | **Programming** | through the demo board's own USB-C port, a USB-UART adapter, or the flasher |
 | **Speed** | 18.3 clocks per instruction on straight-line code, 40.3 on a mixed sort/checksum/CRC benchmark (measured, RTL simulation) — 2.7 and 1.2 million instructions/s at 50 MHz |
-| **Logic timing** | 12.57 ns worst path at the slow corner against 20 ns (estimate before wires, `make timing`, main 2026-10-25) |
-| **Area** | 50,965 µm² of standard cells, 44% of the 3 × 2 die (measured, `make area`, Yosys 0.33, verify-audits 2026-10-26, with the cells this design's flow excludes (src/synth_exclude.cells) removed; before placement) |
+| **Logic timing** | 12.45 ns worst path at the slow corner against 20 ns (estimate before wires, `make timing`, main 3684851, 2026-10-27) |
+| **Area** | 50,965 µm² of standard cells, 44% of the 3 × 2 die (measured, `make area`, Yosys 0.33, main 3684851, 2026-10-27, with the cells this design's flow excludes (src/synth_exclude.cells) removed; before placement) |
 | **Cost** | 3 × 2 Tiny Tapeout tiles = 420 € (70 € a tile) |
-| **Verification** | 495 checks in 18 suites and 6 cocotb tests on RTL; the official RISC-V tests 37/37; cocotb on a sky130 gate netlist (measured, verify-audits 2026-10-26) |
+| **Verification** | 495 checks in 18 suites and 6 cocotb tests on RTL; the official RISC-V tests 37/37; cocotb on a sky130 gate netlist (measured, main 3684851, 2026-10-27) |
 
 
 ## Status
 
-Each row names the revision it applies to. Results from v19 that the v20 core change could
-affect are marked for re-run rather than carried forward.
+Each row names the revision it applies to and how it was measured.
 
 | | |
 |---|---|
-| ✅ **RTL simulation (verify-audits 2026-10-26)** | 495 checks across eighteen suites, including 230 for the CPU, GPU and TPU modes (`cd test && make sim`), plus 6 cocotb tests from the pins only |
-| ✅ **README example (v20)** | the minimal program below, compiled verbatim from this file, run from flash and RAM: one 8-tick pulse at the TRIG0 pin (`make readme`) |
-| ✅ **Software (v20)** | Clang-compiled C, the UART bootloader, `printf`, software SPI, all run on the simulated chip |
-| ✅ **FPGA, simulated (v20)** | the whole Digilent Basys 3 design at 100 MHz: 26 checks over four programs, including the CPU, GPU, TPU mode demo (`make -C fpga/basys3 sim`) |
-| ✅ **Docs (v20)** | every link, image, `make` target and script mentioned exists (`make docs`, part of `make sim`) |
-| ✅ **Official RISC-V tests (v20)** | 37/37 (`make act`) |
-| ✅ **Gate level (v20)** | cocotb on a sky130 netlist: 5 pass, 1 skipped by design (`make gl`) |
-| ✅ **Area (verify-audits 2026-10-26)** | 50,965 µm², 1,191 flip-flops, 44% of the 3 × 2 die (`make area`); logic timing 12.57 ns, an estimate before wires (`make timing`) |
-| ✅ **Layout** | 3 × 2, density 50: `gds`, `precheck` and `gl_test` pass (GitHub run 40213473443, LibreLane 3.0.14, 7bee2a9) |
-| ⚠️ **Routed timing** | +6.87 ns setup slack at the typical corner, −1.52 ns at the worst slow corner (51 paths); hold met everywhere (measured, local LibreLane 3.0.14 run of `src/config.json`, 2026-10-27: DRC 0, LVS 0, antenna 0) |
-| ⏳ **FPGA board** | open-tool bitstream built and checked at the pins in simulation; not built with Vivado, not run on a real Basys 3 |
-| ⏳ **Silicon** | after submission to a Tiny Tapeout shuttle |
+| ✅ **RTL simulation (main 3684851, 2026-10-27)** | 495 checks across eighteen suites, including 230 for the CPU, GPU and TPU modes (`cd test && make sim`), plus 6 cocotb tests from the pins only |
+| ✅ **README example (main 3684851, 2026-10-27)** | the minimal program below, compiled verbatim from this file, run from flash and RAM: one 8-tick pulse at the TRIG0 pin (`make readme`) |
+| ✅ **Software (main 3684851, 2026-10-27)** | Clang-compiled C, the UART bootloader, `printf`, software SPI, all run on the simulated chip |
+| ✅ **FPGA, simulated (main 3684851, 2026-10-27)** | the whole Digilent Basys 3 design at 100 MHz: 26 checks over four programs, including the CPU, GPU, TPU mode demo (`make -C fpga/basys3 sim`) |
+| ✅ **Docs (main 3684851, 2026-10-27)** | every link, image, `make` target and script mentioned exists (`make docs`, part of `make sim`) |
+| ✅ **Official RISC-V tests (main 3684851, 2026-10-27)** | 37/37 (`make act`) |
+| ✅ **Gate level (main 3684851, 2026-10-27)** | cocotb on a sky130 netlist: 5 pass, 1 skipped by design (`make gl`) |
+| ✅ **Area (main 3684851, 2026-10-27)** | 50,965 µm², 1,191 flip-flops, 44% of the 3 × 2 die (`make area`); logic timing 12.45 ns at the slow corner, an estimate before wires (`make timing`) |
+| ✅ **Layout (main 3684851)** | 3 × 2, density 50: `gds`, `precheck` and `gl_test` pass; the flow reports DRC, LVS and antenna passed (GitHub run 40431523830, LibreLane 3.0.14) |
+| ✅ **Routed timing** | +8.11 ns setup slack at the typical corner, +1.28 ns at the worst slow corner: 50 MHz met at every corner (about 53 MHz at the slowest, estimate from the slack); hold met everywhere, 0 slew, capacitance and fanout violations (GitHub run 44119238814, branch tapeout-audit 476dc44: DRC 0, LVS 0, antenna 0, signoff audit 7/7). Before the speed work: −2.30 ns at the slowest corner, about 45 MHz (GitHub run 40624722131, main 3684851) |
+| ⬜ **FPGA board (not yet)** | open-tool bitstream built and checked at the pins in simulation; not built with Vivado, not run on a real Basys 3 |
+| ⬜ **Silicon (not yet)** | no chip exists; it needs a submission to a Tiny Tapeout shuttle |
 
 ## What it looks like
 
@@ -63,9 +62,10 @@ multiplexer, and Tiqora is one 3 × 2 block of tiles on it:
 ![From the demo board to Tiqora's tiles on the die](images/board_to_silicon.svg)
 
 
-**An illustration, not a placement.** There is no routed layout yet. This is every real sky130
-cell of the synthesized design, drawn with its real geometry but packed into rows block by
-block by a simple script (`docs/tools/layout_preview.py`) inside the 334.9 × 225.8 µm tile:
+**An illustration, not a placement.** This is every real sky130 cell of the synthesized
+design, drawn with its real geometry but packed into rows block by block by a simple script
+(`docs/tools/layout_preview.py`) inside the 508.8 × 225.8 µm tile. The routed layout is on the
+[project website](https://normansrule.github.io/tiqora-skywater130/physical.html):
 
 ![Illustration: Tiqora's real sky130 cells packed into rows block by block, not a placement](images/layout_blocks.png)
 
@@ -77,7 +77,7 @@ metal 1 — separate and rejoin:
 
 ## Explore it interactively
 
-[**Open the explorer site**](https://htmlpreview.github.io/?https://github.com/Normansrule/tiqora-skywater130/blob/main/docs/site/index.html)
+[**Open the explorer site**](https://normansrule.github.io/tiqora-skywater130/)
 (or open `docs/site/index.html` from a clone): six sequences recorded from the RTL with play,
 step and captions, a chip atlas of every block, measured area against the die, and the evidence
 behind every status line.
@@ -87,7 +87,7 @@ behind every status line.
 ![Tiqora next to a human hair, a grain of salt and a red blood cell](images/scale.svg)
 
 The whole chip — CPU, 480 flip-flops of registers, memory controller, timing unit, UART and
-GPIO — is about 335 µm across. A strand of hair is about 70 µm wide; a grain of table salt is
+GPIO — is a block of six tiles about 509 µm by 226 µm. A strand of hair is about 70 µm wide; a grain of table salt is
 about 300 µm.
 
 ![Transistor-level close-up of the register file](images/layout_zoom.png)
@@ -181,7 +181,7 @@ Bell) fit a RISC-V microcontroller in 2 × 2 tiles; this is an independent imple
 | Event queue | 2,529 |
 | GPIO registers | 1,403 |
 | Bus | 1,300 |
-| Boot ROM (43-instruction UART bootloader) | 1,010 |
+| Boot ROM (48-instruction UART bootloader) | 1,127 |
 | Capture channels (8) | 891 |
 
 <sub>Per-block numbers come from the hierarchical netlist (52,000 µm² total). The flattened netlist
@@ -201,7 +201,8 @@ it needed 4 × 2 tiles (560 €). The rewrite added the UART and GPIO and fits 3
 | `0x1080_0000` | 8 MB | QSPI RAM B (CS2) |
 | `0x2000_0000` | 44 B | timing unit registers, the same ones the Xpulse instructions reach |
 | `0x3000_0000` | — | GPIO and UART registers |
-| `0x4000_0000` | 172 B | boot ROM: the UART bootloader (`sw/mkboot.py`) |
+| `0x4000_0000` | 192 B | boot ROM: the UART bootloader (`sw/mkboot.py`); fetch only, a load from it reads 0 |
+| `0x5000_0000` to `0xF000_0000` | — | nothing: a load reads 0, a store is dropped, and a fetch reads 0, which raises ILLEGAL |
 
 Only address bits 31:28 (device) and 23:0 (offset) are decoded, so each device repeats every
 16 MB inside its 256 MB slot: `0x1100_0000` is RAM A again.
@@ -213,7 +214,7 @@ Only address bits 31:28 (device) and 23:0 (offset) are decoded, so each device r
 | `0x00` | `GPIO_OUT` | RW | value on output pins in GPIO mode |
 | `0x04` | `GPIO_IN` | R | the eight input pins, synchronized |
 | `0x08` | `GPIO_SEL` | RW | per pin: 1 = built-in function, 0 = GPIO (reset `0xFF`) |
-| `0x0C` | `UART_DATA` | W / R | write: send a byte · read: last byte received (clears `RX_VALID`) |
+| `0x0C` | `UART_DATA` | W / R | write: send a byte · read: last byte received (clears `RX_VALID` and `RX_OVERRUN`) |
 | `0x10` | `UART_STAT` | R | bit 0 `TX_BUSY` · bit 1 `RX_VALID` · bit 2 `RX_OVERRUN` |
 | `0x14` | `UART_DIV` | RW | clocks per bit (reset 434 = 115,200 baud at 50 MHz) |
 | `0x18` | `GPIO_SET` | W | `GPIO_OUT |= value` |
@@ -243,7 +244,7 @@ functions in `sw/tiqora.h`:
 |---|---|---|
 | `TIME rd` | `tp_time()` | read the 32-bit timebase |
 | `TPOP rd` | `tp_pop()` | pop the oldest timestamped event (0 if empty) |
-| `TSTAT rd` | `tp_stat()` | queue count, flags, armed channels, live pin levels |
+| `TSTAT rd` | `tp_stat()` | queue count, flags (bit 6 overflow and bit 7 LATE, both sticky until reset), armed channels, live pin levels |
 | `TWAIT rs1` | `tp_wait(t)` | park the core until time `t` (wrap-safe) |
 | `TARM rs1, rs2` | `tp_arm(t, ch)` | fire trigger `ch` exactly at tick `t` |
 | `TPULSE rs1` | `tp_pulse(mask)` | fire the triggers in `mask` now |
@@ -349,7 +350,7 @@ A minimal program (see `sw/mkhello.py` for the exact instruction stream the test
 #ifndef ONE_SECOND
 #define ONE_SECOND 50000000u                // timebase ticks per second at 50 MHz
 #endif
-void uart_putc(char c) { while (PERIPH[4] & 1); PERIPH[3] = c; }   // UART_STAT, UART_DATA
+void uart_putc(char c) { while (PERIPH[4] & 1) { } PERIPH[3] = c; }   // UART_STAT, UART_DATA
 int main(void) {
     // GPIO_SEL: 1 = the pin keeps its built-in function, 0 = it becomes GPIO.
     // Keep UART TX (uo_out[4]) and TRIG0 (uo_out[0]); uo_out[7] becomes a GPIO.
@@ -390,6 +391,15 @@ Two more libraries cover what you reach for first on any microcontroller:
   timing unit instead of SPI hardware; the RP2040-style `GPIO_SET`/`GPIO_CLR` registers make
   a software SPI short and race-free. Tested against a simulated W25Q128 flash, whose JEDEC ID
   it reads correctly (`sw/examples/spi_flash_id.c`).
+- **`tp_apps.h`**: two timing jobs ready to call. `tp_pulse_train(ch, start, period, high, n)`
+  drives n pulses on a trigger pin with every edge on its programmed tick (PWM, stepper steps,
+  camera strobes) and returns 0 if any fired late. `tp_measure_wave(ch, n, timeout, buf, &w)`
+  measures n periods of a square wave on any input pin from hardware timestamps: period, high
+  time and period spread, so frequency and duty cycle to the clock tick. Limits, measured with
+  `make apps` (2026-12-08): a pulse train keeps every edge on time down to a 143-tick period
+  (`TP_TRAIN_MIN_PERIOD` is 200), the meter keeps up with edges 335 ticks apart
+  (`TP_WAVE_MIN_HALF` is 400, a 62.5 kHz square wave at 50 MHz) and reports a lost edge, never a
+  wrong frequency, when the wave is faster. Header only: no logic added to the chip.
 
 Every build is checked by `sw/rv32e_check.py`, which decodes each instruction and refuses
 anything Tiqora doesn't implement — a multiply, a CSR access, a compressed instruction, a
@@ -419,7 +429,7 @@ from first power-up, including what each status pin means when something's wrong
 ### Program it over USB serial — no flasher
 
 Tiqora has a boot ROM, the way an RP2040 does. **Hold `ui_in[7]` high while you release
-reset** and, instead of running flash, the chip runs a 43-instruction bootloader that takes a
+reset** and, instead of running flash, the chip runs a 48-instruction bootloader that takes a
 program over the UART:
 
 ```
@@ -427,6 +437,7 @@ chip → PC   TP>                               ready
 PC → chip   length (4 bytes, little endian), then the program
 chip → PC   checksum byte, then K              verified
             the program runs from RAM at 0x1000_0000
+chip → PC   ! then TP> again                   length over 8 MB (RAM A): refused, nothing stored
 ```
 
 On the PC side, `sw/tpload.py` does all of it (it only needs `pyserial`):
@@ -462,17 +473,19 @@ read every line of, down to the transistors, with a timing unit most microcontro
 
 | Test | What it proves | Checks |
 |---|---|---:|
-| `make isa` | every RV32E base instruction, vs. Python-computed results | 51 |
-| `make unit` | timing unit blocks, rotating register file, UART, GPIO | 48 |
-| `make stress` | 8 simultaneous captures, queue overflow, 2³² rollover | 18 |
+| `make isa` | every RV32E base instruction, vs. Python-computed results | 57 |
+| `make isarand` | 8 random 300-instruction RV32E programs (`sw/mkrandisa.py`) vs. its own Python instruction-set simulator: every register, 32 scratch words and about 120 intermediate results per program | 8 seeds, ~170 each |
+| `make unit` | timing unit blocks, rotating register file, UART, GPIO | 50 |
+| `make stress` | 8 simultaneous captures, queue overflow, 2³² rollover, sticky LATE bit | 26 |
 | `make xpulse` | all eleven Xpulse instructions | 15 |
 | `make soc` | boots, arms a deadline, trigger lands on the exact tick | 12 |
 | `make wrap` | `TWAIT` held correctly across the timebase rollover | 10 |
-| `make boot` | UART bootloader: a program sent over serial lands in RAM and runs | 11 |
+| `make boot` | UART bootloader: a program sent over serial lands in RAM and runs, lengths over 8 MB are refused, and a warm entry with hostile registers | 18 |
 | `make wake` | the chip wakes the flash and RAM itself, from cold, warm and pre-set states | 14 |
 | `make c` | Clang-compiled C, run from flash and over the UART bootloader, output checked | 12 |
 | `make mcu` | the chip as a microcontroller: C from flash talks to a host over the UART both ways, reads and drives pins, fires a trigger on an exact tick, timestamps an input edge, uses RAM | 16 |
-| `make act` | **the official RISC-V architecture tests** (riscv-arch-test, RV32E): signatures vs the golden model, run from RAM | **37 / 37** (v20) |
+| `make apps` | `sw/tp_apps.h` at the pins: a 1,000-tick wave measured to the tick (period, 30% duty, zero spread), 16-pulse trains on exact ticks at 600 ticks and at the documented minimum, a too-short train reported late, a too-fast wave reported as a lost edge | 20 |
+| `make act` | **the official RISC-V architecture tests** (riscv-arch-test, RV32E): signatures vs the golden model, run from RAM | **37 / 37** (main 3684851, 2026-10-27) |
 | `make bridge` | the demo-board bridge vs a simulated chip: jitter, ±2% clock error, counter wrap | 10 |
 | `make -C ../fpga/basys3 sim` | the whole Basys 3 design at 100 MHz: C from emulated flash, the bootloader over USB serial, the button demo | 26 |
 | `make printf` | `tp_printf` against Python's `%` formatting, 23 cases | 23 |
@@ -480,11 +493,13 @@ read every line of, down to the transistors, with a timing unit most microcontro
 | `make readme` | this README's minimal program, compiled verbatim, from flash and RAM: one 8-tick pulse at the TRIG0 pin, the greeting, the GPIO toggle | 10 |
 | `make latency` | software resumes 10–17 clocks after a `TWAIT` deadline, for deadlines on all 8 rotation phases | 1 |
 | `make adjust` | a time step neither skips nor repeats a deadline (fires at the step; a broken equality comparator fails it) | 3 |
-| `make shared` | the timing unit is byte-identical to Tiqora-Serial's (SHA-256 manifest in both repositories) | 5 files |
-| Tiny Tapeout pre-flight | CI's own project checker (`tt_tool.py`) | not yet: needs a placed and routed layout |
-| `make timing` | critical-path estimate from real sky130 cell delays | 12.57 ns / 20 ns, slow corner, estimate before wires (main 2026-10-25) |
+| `make shared` | the timing unit and its reference model are byte-identical to Tiqora-Serial's (SHA-256 manifest in both repositories) | 7 files |
+| `make modes` | the CPU / GPU / TPU modes build (`TIQORA_MODES`, not in the tile): every GPU and TPU instruction against `sw/modes_model.py`, wrong-mode traps, switch latency ([docs/MODES.md](MODES.md)) | 230 |
+| `make syncref` | the timing unit against a Python reference model, every output on every clock, 60,000 random clocks in each of three builds, and no pin event lost without overflow (two bugs it found are fixed, [docs/TESTING.md](TESTING.md)) | 4 |
+| Tiny Tapeout pre-flight | CI's own project checker (TinyTapeout/tt-gds-action/precheck) on the routed 3x2 layout | passes (main 3684851, GitHub run 40431523830) |
+| `make timing` | critical-path estimate from real sky130 cell delays | 12.45 ns / 20 ns at the slow corner, 6.04 ns typical, estimate before wires (main 3684851, 2026-10-27) |
 | `make` (cocotb) | from the pins only: firmware printing over the UART, the boot strap | 6 |
-| `make gl` | the same cocotb tests on a netlist synthesized to sky130 cells (`make GATES=yes` on the post-layout one) | 5 + 1 skipped (v20) |
+| `make gl` | the same cocotb tests on a netlist synthesized to sky130 cells (`make GATES=yes` on the post-layout one) | 6 + 1 skipped (v27, Yosys 0.33, 2026-12-18) |
 | `tpload.py selftest` | the PC-side loader: framing, checksum, error cases | 7 |
 | `make lint` | Verilator `-Wall`, no waivers | clean |
 
@@ -524,7 +539,7 @@ src/bus/       address decode, QSPI controller
 src/tp_soc.sv  the microcontroller;  tt_um_normansrule_tiqora.sv  pin wrapper
 src/config.json  hardening configuration
 sw/demoboard/  tpboot.py: program Tiqora through the demo board's USB-C port
-sw/            tiqora.h (timing), tp_io.h (UART/GPIO), tp_printf.h, tp_spi.h, crt0.S, link.ld, link_ram.ld,
+sw/            tiqora.h (timing), tp_io.h (UART/GPIO), tp_printf.h, tp_spi.h, tp_apps.h, crt0.S, link.ld, link_ram.ld,
                lib/rt.c, rv32e_check.py, tpload.py (UART loader), examples/, program generators
 test/          every testbench above
 docs/tools/    layout_preview.py, figures.py, build_explorer.py — regenerate every image

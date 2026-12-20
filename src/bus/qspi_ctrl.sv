@@ -384,10 +384,15 @@ module qspi_ctrl #(
     assign rdata  = {rx[7:0], rx[15:8], rx[23:16], rx[31:24]};
 
     assign sd_out = (state == Q_WSHIFT && w_spi) ? {2'b11, 1'b0, tx[31]} : tx[31:28];
-    // drive the bus during the prefix always, and during data only on writes
+    // drive the bus during the prefix always, and during data only on PSRAM
+    // writes. A store to a flash address (the flash is read only) still
+    // clocks a whole transaction, but leaves the lines to the flash: in
+    // continuous read it drives them once its dummy clocks are over, so
+    // driving the store's data there would fight it. Found by the v28 QSPI
+    // proof (syn/formal/qspi_props.svh, Q2); the store is dropped.
     assign sd_oe  = (state == Q_WSHIFT) ? w_oe :
                     ((state == Q_PREFIX) ||
-                     ((state == Q_DATA) && cur_we)) ? 4'b1111 : 4'b0000;
+                     ((state == Q_DATA) && cur_we && cur_dev)) ? 4'b1111 : 4'b0000;
 
     // addr[1:0] is a byte offset inside a word; the stream position only
     // tracks word addresses.

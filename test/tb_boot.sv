@@ -3,7 +3,7 @@
 // The testbench plays the PC on the far side of a USB-UART bridge:
 //   hold ui_in[7] high through reset  -> the core starts in the boot ROM
 //   expect "TP>" on uo_out[4]
-//   send a 4-byte length and the hello-world program on ui_in[3]
+//   send a 4-byte length, the hello-world program and its check word on ui_in[3]
 //   expect the checksum byte and 'K'
 //   expect the program, now running from RAM, to print "Hi Tiqora\n"
 //
@@ -11,6 +11,10 @@
 // program that fills the bootloader's registers with hostile values and
 // jumps back to 0x4000_0000 with no reset. The hello-world load above then
 // goes through that re-entered bootloader, so it also proves warm entry.
+//
+// Lengths: one byte over 8 MB (the size of RAM A) and 0xFFFF_FFFF are each
+// refused with '!' and a fresh TP>, with no RAM access; exactly 8 MB is
+// accepted (checked last: the loader then waits for 8 MB of data).
 //
 // The UART divider is overridden to 64 clocks per bit so this runs in
 // seconds; on silicon it is 434 (115,200 baud at 50 MHz). Each received byte
@@ -84,6 +88,28 @@ module tb_boot;
     reg     ran_from_ram = 1'b0;
     integer resets = 0;
     always @(posedge rst_n) resets = resets + 1;
+    integer ram_sel = 0;                   // every time RAM is selected
+    always @(negedge cs_r) if (rst_n) ram_sel = ram_sel + 1;
+
+    task send_len(input [31:0] n);
+        integer m;
+        for (m = 0; m < 4; m = m + 1) host_send(n >> (8 * m));
+    endtask
+
+    // A length the loader must refuse: '!', then TP> again, and RAM untouched.
+    task refuse(input [31:0] n, input [8*40:1] what);
+        integer sel0, j;
+        reg [7:0] c, r;
+        reg [8*24:1] again;
+        begin
+            sel0 = ram_sel;
+            send_len(n);
+            host_recv(DIV, c);
+            again = 0;
+            for (j = 0; j < 3; j = j + 1) begin host_recv(DIV, r); again = {again[8*23:1], r}; end
+            chk(c == "!" && again[24:1] == "TP>" && ram_sel == sel0, {"length ", what, ": refused with !, TP> again, RAM untouched"});
+        end
+    endtask
     always @(posedge clk) if (rst_n && dut.u_soc.g_cpu.u_core.pc[31:28] == 4'h1) ran_from_ram = 1'b1;
 
     // Read a hex program into `image`; returns its length in words.
@@ -97,20 +123,29 @@ module tb_boot;
         end
     endtask
 
-    // Send `image` as the bootloader expects it; returns the byte sum.
-    task send_image(input integer n, output integer s);
+    // Send `image` as the bootloader expects it: length, bytes, then the
+    // check word (sum2 mod 2^16) << 16 | (sum mod 2^16) of the bytes as
+    // intended. `swap` puts bytes 0 and 1 on the line the wrong way round,
+    // as a corrupted transfer would: same byte sum, different check word.
+    // Returns the byte sum.
+    task send_image(input integer n, input logic swap, output integer s);
         integer j, m;
-        reg [31:0] v;
+        reg [31:0] v, s1, s2, chkw;
+        reg [7:0]  bt;
         begin
             for (m = 0; m < 4; m = m + 1) host_send((4 * n) >> (8 * m));
-            s = 0;
+            s = 0; s1 = 0; s2 = 0;
             for (j = 0; j < n; j = j + 1) begin
                 v = image[j];
+                if (swap && j == 0) v = {v[31:16], v[7:0], v[15:8]};
                 for (m = 0; m < 4; m = m + 1) begin
                     host_send(v[8*m +: 8]);
-                    s = s + v[8*m +: 8];
+                    bt = image[j] >> (8 * m);
+                    s = s + bt; s1 = s1 + bt; s2 = s2 + s1;
                 end
             end
+            chkw = {s2[15:0], s1[15:0]};
+            for (m = 0; m < 4; m = m + 1) host_send(chkw >> (8 * m));
         end
     endtask
 
@@ -132,7 +167,19 @@ module tb_boot;
         banner = 0;
         for (k = 0; k < 3; k = k + 1) begin host_recv(DIV, b); banner = {banner[8*15:1], b}; end
         chk(banner[24:1] == "TP>", "after reset: boot ROM announces itself with TP>");
-        send_image(nwords, sum);
+        refuse(32'h0080_0001, "8 MB + 1");
+        refuse(32'hFFFF_FFFF, "0xFFFF_FFFF");
+
+        // ---- a corrupted transfer: two bytes swapped, the byte sum unchanged ----
+        send_image(nwords, 1'b1, sum);
+        host_recv(DIV, b);
+        banner = 0;
+        for (k = 0; k < 3; k = k + 1) begin host_recv(DIV, got_k); banner = {banner[8*15:1], got_k}; end
+        chk(b == "?" && banner[24:1] == "TP>",
+            "two bytes swapped in transit: the check word differs, '?' and TP> again");
+        chk(!ran_from_ram, "and the corrupted image never ran (the core never left the ROM)");
+
+        send_image(nwords, 1'b0, sum);
         host_recv(DIV, got_sum);
         host_recv(DIV, got_k);
         chk(got_sum == sum[7:0] && got_k == "K", "first program loaded: checksum and K");
@@ -146,8 +193,8 @@ module tb_boot;
         chk(dut.u_soc.g_cpu.u_core.pc[31:28] == 4'h4, "the core is executing from the boot ROM");
 
         chk(ran_from_ram && resets == 1, "re-entry came from the RAM program, with no second reset");
-        // length, little endian, then the bytes
-        send_image(nwords, sum);
+        // length, little endian, then the bytes, then the check word
+        send_image(nwords, 1'b0, sum);
 
         chk(dut.u_soc.u_periph.u_uart.rx_overrun === 1'b0, "no byte overran the bootloader while loading");
         host_recv(DIV, got_sum);
@@ -182,6 +229,18 @@ module tb_boot;
         chk(dut.u_soc.g_cpu.u_core.pc[31:28] == 4'h1, "and it halted at an address in RAM (0x1xxx_xxxx)");
         chk(dut.u_soc.g_cpu.u_core.illegal_q === 1'b0, "no illegal instructions anywhere along the way");
         chk(u_psram.violations == 0, "RAM timing: selected under 8 us, deselected at least 18 ns, always");
+
+        // ---- exactly 8 MB fits: the loader takes it and waits for the bytes ----
+        rst_n = 1'b0; repeat (10) @(posedge clk); rst_n = 1'b1;
+        banner = 0;
+        for (k = 0; k < 3; k = k + 1) begin host_recv(DIV, b); banner = {banner[8*15:1], b}; end
+        send_len(32'h0080_0000);
+        k = 0;
+        while (uo_out[4] !== 1'b0 && k < 40 * DIV) begin @(posedge clk); k = k + 1; end
+        chk(banner[24:1] == "TP>" && k == 40 * DIV, "length exactly 8 MB: accepted, no '!', the loader waits for data");
+        host_send(8'h5A);
+        repeat (400) @(posedge clk);
+        chk(u_psram.mem[0] === 8'h5A, "and its first byte lands at the start of RAM A");
 
         $display("\n%0d checks, %0d failures", checks, errors);
         if (errors == 0) $display("BOOTLOADER TEST PASSED\n");

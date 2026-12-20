@@ -1,0 +1,481 @@
+{
+ "captions": [
+  {
+   "at": 1521,
+   "blocks": [
+    "tp_ncore"
+   ],
+   "text": "A second program, run from reset: point x1 at 0x50000000, load from it, store what came back to RAM A, then jump there. Device 5 does not exist on this chip."
+  },
+  {
+   "at": 1713,
+   "blocks": [
+    "tp_ncore",
+    "tp_bus"
+   ],
+   "text": "The load enters MEM with dmem_addr = 0x50000000. tp_bus sees that no device decodes it and answers at once with 0, so the core leaves MEM on the next clock."
+  },
+  {
+   "at": 1858,
+   "blocks": [
+    "tp_ncore",
+    "tp_bus"
+   ],
+   "text": "jalr x0, 0(x1): the core fetches from 0x50000000. The bus answers this fetch at once too, with the all-zero word."
+  },
+  {
+   "at": 1873,
+   "blocks": [
+    "tp_ncore"
+   ],
+   "text": "All zeros is not a RISC-V instruction, so ILLEGAL (uo_out[6]) rises and stays high. From the pins you can see that something went wrong; the chip keeps running."
+  },
+  {
+   "at": 1914,
+   "blocks": [
+    "tp_ncore",
+    "qspi_ctrl"
+   ],
+   "text": "Reset clears ILLEGAL; the core returns to FETCH and the memory wake-up starts again."
+  }
+ ],
+ "checks": [
+  {
+   "ok": true,
+   "text": "a load from 0x5000_0000 is answered within one pass (no stall in MEM)"
+  },
+  {
+   "ok": true,
+   "text": "the load reads 0: stored over 0x22222221 in RAM A"
+  },
+  {
+   "ok": true,
+   "text": "jumping to 0x5000_0000 fetches 0: ILLEGAL rises, no HALT"
+  },
+  {
+   "ok": true,
+   "text": "reset recovers: FETCH, memory wake-up restarts"
+  }
+ ],
+ "cycles": [
+  1521,
+  1921
+ ],
+ "id": "unmapped",
+ "kind": "recorded",
+ "kind_text": "Recorded from an RTL simulation, not computed in the browser",
+ "marks": [
+  {
+   "at": 1713,
+   "label": "answered"
+  },
+  {
+   "at": 1873,
+   "label": "ILLEGAL"
+  },
+  {
+   "at": 1914,
+   "label": "reset"
+  }
+ ],
+ "provenance": {
+  "command": "make -C test tour  (then python3 docs/tools/traces.py)",
+  "program": "sw/mktour.py",
+  "sampling": "one sample per clock, on the falling edge, after every flip-flop has updated; cycle 0 is the first rising edge after reset is released; 1 cycle = 20 ns at 50 MHz",
+  "simulator": "Icarus Verilog version 12.0 (stable) ()",
+  "sources": {
+   "src/boot/tp_bootrom.sv": "ed2cc770fb7239cdabe8041cdae5734f650e1ecb68e36927f1a867ac006769b4",
+   "src/bus/qspi_ctrl.sv": "2c588a5eef3ae2bb512d372cc4f04cf901530fc11590e629bb6027c88dc29740",
+   "src/bus/tp_bus.sv": "d4952bc29530e89dc68a6aed4c7a31dcb3d1dcb5571579ae2f6f2225e3e00464",
+   "src/core/tp_ncore.sv": "38d0f55ca5ed31e9e3548c644c622d6c79096b3296fd7fb33a8b089b590887a5",
+   "src/core/tp_nregfile.sv": "09d6e11f07b673f51755a38a308f5d2edf0bdc9bcba88131bf019d48cdde7d54",
+   "src/periph/tp_periph.sv": "4e03d33ef778b7c16813018834e31d1e2184896e36a4397fe2517664a1191a51",
+   "src/periph/tp_uart.sv": "78ace14205063d0d561eafebfddce4e07de18e9eaf88a92be1a7e097acf79ba5",
+   "src/sync/sync_capture.sv": "2a14d3051ed4d0f9c8d4c6158cb148cfe515bceb8111fc9da123d9b3f984a907",
+   "src/sync/sync_compare.sv": "906e497a6cff74d1842d599d2db29bedd40fc5a971828a5b69ff29fc9a545055",
+   "src/sync/sync_event_fifo.sv": "8fbd9d34936c2624b9292253f31aa6ad31866a2c1c32879ca7a76ef24724c03a",
+   "src/sync/sync_timebase.sv": "87d599d0c74435307ca6f45290b608ac9e6fee0e42ccab91e2e8dd5ba3bb32f6",
+   "src/sync/sync_unit.sv": "3bb00c434bcdd053f9879807ac5365614040a1bed7c8e7ffd7cc1d3850dcc462",
+   "src/tp_drive.sv": "225c674410fb4615620c26e5aaea0222739363ec4f32183b87e7f8453c4abbbf",
+   "src/tp_pkg.sv": "1c8167b387388377799f36d46499db1ab6034849828553cf241d7ca1215ced53",
+   "src/tp_soc.sv": "2324c1ec52722979035ea481db4c1e2399e9e07ee6f41486fe5413dbe512fb44",
+   "src/tt_um_normansrule_tiqora.sv": "6cbb8a2d7085554793ee8abaed1756dd5afa103a738b63fea86200ab675d8b5c",
+   "sw/mkprog.py": "d136bf982ed30945167bdeffcd82cff4e01e9606d2f51f861d063eaac0cadd58",
+   "sw/mktour.py": "82268b158af3cc5ce0bf20845a28834742b83dad177048b5ac643f8c5fdb6543",
+   "test/qspi_model.sv": "c8f24f74801151fbc4eef06f64acc52034e1377ef6ff753144c2a96e9a2a8412",
+   "test/tb_tour.sv": "3524376727ecf58bcf030c4f33fd698977b363095f433951f40648ae022c5824"
+  },
+  "testbench": "test/tb_tour.sv"
+ },
+ "schema": 1,
+ "signals": [
+  {
+   "block": "tp_ncore",
+   "changes": [
+    [
+     1521,
+     4
+    ],
+    [
+     1521,
+     0
+    ],
+    [
+     1664,
+     1
+    ],
+    [
+     1665,
+     2
+    ],
+    [
+     1673,
+     0
+    ],
+    [
+     1682,
+     1
+    ],
+    [
+     1689,
+     2
+    ],
+    [
+     1697,
+     0
+    ],
+    [
+     1700,
+     1
+    ],
+    [
+     1705,
+     2
+    ],
+    [
+     1713,
+     5
+    ],
+    [
+     1714,
+     1
+    ],
+    [
+     1721,
+     2
+    ],
+    [
+     1729,
+     0
+    ],
+    [
+     1747,
+     1
+    ],
+    [
+     1753,
+     2
+    ],
+    [
+     1761,
+     5
+    ],
+    [
+     1799,
+     0
+    ],
+    [
+     1844,
+     1
+    ],
+    [
+     1849,
+     2
+    ],
+    [
+     1857,
+     0
+    ],
+    [
+     1859,
+     1
+    ],
+    [
+     1865,
+     2
+    ],
+    [
+     1873,
+     0
+    ],
+    [
+     1874,
+     1
+    ],
+    [
+     1881,
+     2
+    ],
+    [
+     1889,
+     0
+    ],
+    [
+     1890,
+     1
+    ],
+    [
+     1897,
+     2
+    ],
+    [
+     1905,
+     0
+    ],
+    [
+     1906,
+     1
+    ],
+    [
+     1913,
+     2
+    ],
+    [
+     1914,
+     0
+    ]
+   ],
+   "enum": [
+    "FETCH",
+    "ALIGN",
+    "PASS",
+    "TWAIT",
+    "HALT",
+    "MEM",
+    "XP",
+    "SHIFT"
+   ],
+   "id": "state",
+   "kind": "enum",
+   "label": "core state",
+   "meaning": "tp_ncore's state register",
+   "width": 3
+  },
+  {
+   "block": "tt_um_normansrule_tiqora",
+   "changes": [
+    [
+     1521,
+     0
+    ],
+    [
+     1521,
+     1
+    ],
+    [
+     1914,
+     0
+    ],
+    [
+     1914,
+     1
+    ]
+   ],
+   "id": "rst_n",
+   "kind": "bit",
+   "label": "rst_n",
+   "meaning": "reset pin",
+   "width": 1
+  },
+  {
+   "block": "tp_ncore",
+   "changes": [
+    [
+     1521,
+     0
+    ],
+    [
+     1713,
+     1
+    ],
+    [
+     1714,
+     0
+    ],
+    [
+     1761,
+     1
+    ],
+    [
+     1799,
+     0
+    ]
+   ],
+   "id": "dmem_req",
+   "kind": "bit",
+   "label": "dmem_req",
+   "meaning": "data request",
+   "width": 1
+  },
+  {
+   "block": "tp_ncore",
+   "changes": [
+    [
+     1521,
+     null
+    ],
+    [
+     1713,
+     1342177280
+    ],
+    [
+     1714,
+     null
+    ],
+    [
+     1761,
+     268435456
+    ],
+    [
+     1799,
+     null
+    ]
+   ],
+   "id": "dmem_addr",
+   "kind": "bus",
+   "label": "dmem_addr",
+   "meaning": "address of the load or store",
+   "width": 32
+  },
+  {
+   "block": "tp_ncore",
+   "changes": [
+    [
+     1521,
+     192
+    ],
+    [
+     1521,
+     0
+    ],
+    [
+     1673,
+     4
+    ],
+    [
+     1697,
+     8
+    ],
+    [
+     1713,
+     12
+    ],
+    [
+     1761,
+     16
+    ],
+    [
+     1857,
+     20
+    ],
+    [
+     1858,
+     1342177280
+    ],
+    [
+     1873,
+     1342177284
+    ],
+    [
+     1889,
+     1342177288
+    ],
+    [
+     1905,
+     1342177292
+    ],
+    [
+     1914,
+     0
+    ]
+   ],
+   "id": "pc",
+   "kind": "bus",
+   "label": "pc",
+   "meaning": "address being fetched",
+   "width": 32
+  },
+  {
+   "block": "tp_ncore",
+   "changes": [
+    [
+     1521,
+     1
+    ],
+    [
+     1521,
+     0
+    ]
+   ],
+   "id": "halt",
+   "kind": "bit",
+   "label": "HALT (uo_out[5])",
+   "meaning": "ECALL/EBREAK reached",
+   "width": 1
+  },
+  {
+   "block": "tp_ncore",
+   "changes": [
+    [
+     1521,
+     1
+    ],
+    [
+     1521,
+     0
+    ],
+    [
+     1873,
+     1
+    ],
+    [
+     1914,
+     0
+    ]
+   ],
+   "id": "ill",
+   "kind": "bit",
+   "label": "ILLEGAL (uo_out[6])",
+   "meaning": "illegal instruction seen",
+   "width": 1
+  },
+  {
+   "block": "qspi_ctrl",
+   "changes": [
+    [
+     1521,
+     0
+    ],
+    [
+     1521,
+     1
+    ],
+    [
+     1619,
+     0
+    ],
+    [
+     1914,
+     1
+    ]
+   ],
+   "id": "waking",
+   "kind": "bit",
+   "label": "waking",
+   "meaning": "memory wake-up running",
+   "width": 1
+  }
+ ],
+ "summary": "A load from an unmapped address reads 0 at once, a store there is dropped, and a jump there fetches the all-zero word, which raises ILLEGAL. The test that records this also found that ui_in[2:0] must be 0 while reset is held.",
+ "title": "An address with nothing behind it"
+}
