@@ -509,11 +509,16 @@ equiv:
 # exactly the programmed tick across the 2^32 wrap, a pin edge is captured a
 # constant 3 clocks later, the event queue keeps every
 # event in order or flags overflow, and the rotating register file returns what
-# was written. Unbounded (k-induction), with Yosys + yosys-smtbmc + z3.
+# was written. Then the UART's 8N1 framing, the QSPI bus at its pins (no bus
+# fight, the right command, address and dummy clocks, streamed fetches never
+# misaligned), TWAIT leaving on its exact tick, and the CPU/GPU/TPU modes (byte
+# lanes, multiply-accumulate, mode switch). Unbounded: k-induction with
+# yosys-smtbmc + z3, or Yosys's SAT temporal induction.
 formal:
 	cd .. && sh syn/formal/run.sh
 
-# Break the timing unit, capture, event queue, register file and the reset of the output pins 23 ways;
+# Break the timing unit, capture, event queue, register file, UART, QSPI bus, TWAIT,
+# modes and the reset of the output pins 47 ways;
 # every break must make `make formal` fail.
 formal-mutants:
 	cd .. && python3 syn/formal/mutants.py

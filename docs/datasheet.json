@@ -118,9 +118,9 @@
           ]
         },
         {
-          "text": "Formal proofs (Yosys + z3, bounded 8 clocks from reset, then 4-induction) of the timebase, the deadline comparators, the event queue, the capture lanes and the rotating register file; every proof is broken by its mutants",
+          "text": "Formal proofs (Yosys and z3, unbounded) of the timing unit, register file, UART, QSPI bus, TWAIT, modes and reset pins; every proof is broken by its mutants",
           "label": "measured",
-          "version": "blueprint 58c97dc + this branch's formal fixes, 2026-11-28, Yosys 0.33, z3",
+          "version": "v28, 2026-12-20, Yosys 0.33, z3 4.8.12",
           "command": "make -C test formal formal-mutants",
           "verify": [
             {
@@ -134,6 +134,14 @@
             {
               "file": "syn/formal/run.sh",
               "pattern": "prove tp_nregfile syn/formal/regfile_props.svh"
+            },
+            {
+              "file": "syn/formal/run.sh",
+              "pattern": "prove_sat qspi_ctrl syn/formal/qspi_props\\.svh"
+            },
+            {
+              "file": "src/bus/qspi_ctrl.sv",
+              "pattern": "\\(\\(state == Q_DATA\\) && cur_we && cur_dev\\)\\) \\? 4'b1111"
             }
           ]
         }

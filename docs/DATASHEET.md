@@ -32,7 +32,7 @@ Nibble-serial RV32E microcontroller: QSPI flash + RAM, UART, 8 GPIO in/out, and 
 | UART at 115,200 baud after reset (434 clocks per bit at 50 MHz; `UART_DIV` changes it) | ![by design](images/badges/design.svg) (`src/periph/tp_periph.sv`) |
 | Every output pin is either a GPIO or its built-in function, chosen per pin by `GPIO_SEL`; all eight show their function after reset | ![by design](images/badges/design.svg) (`src/periph/tp_periph.sv`) |
 | Speed: 18.32 clocks per instruction on straight-line ALU code (`bench_alu.c`), 40.30 on sort, checksum and CRC-32 (`bench_kernel.c`); at 50 MHz that is 2.73 and 1.24 million instructions per second | ![measured](images/badges/measured.svg) (blueprint 58c97dc, 2026-11-28, RTL simulation, `make -C test cpi`) |
-| Formal proofs (Yosys + z3, bounded 8 clocks from reset, then 4-induction) of the timebase, the deadline comparators, the event queue, the capture lanes and the rotating register file; every proof is broken by its mutants | ![measured](images/badges/measured.svg) (blueprint 58c97dc + this branch's formal fixes, 2026-11-28, Yosys 0.33, z3, `make -C test formal formal-mutants`) |
+| Formal proofs (Yosys and z3, unbounded) of the timing unit, register file, UART, QSPI bus, TWAIT, modes and reset pins; every proof is broken by its mutants | ![measured](images/badges/measured.svg) (v28, 2026-12-20, Yosys 0.33, z3 4.8.12, `make -C test formal formal-mutants`) |
 
 ## Status
 
@@ -227,6 +227,7 @@ The README's manufacturing-facts table, verbatim (each row's source is in `docs/
 - `docs/datasheet.json`
 - `docs/progress.json`
 - `info.yaml`
+- `src/bus/qspi_ctrl.sv`
 - `src/bus/tp_bus.sv`
 - `src/core/tp_ncore.sv`
 - `src/periph/tp_periph.sv`
