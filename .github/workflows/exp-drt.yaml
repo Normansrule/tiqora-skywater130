@@ -1,7 +1,7 @@
 name: exp-drt
 on:
   push:
-    branches: [exp-off]
+    branches: [exp-of-grt]
 permissions:
   contents: read
 jobs:
@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [caravel-sky130]
-        v: ['{}', '{"GRT_ADJUSTMENT": 0.3}', '{"GPL_CELL_PADDING": 4, "DPL_CELL_PADDING": 2}', '{"PL_TARGET_DENSITY_PCT": 20}']
+        target: [caravel-sky130, openframe-sky130]
+        v: ['{}']
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
