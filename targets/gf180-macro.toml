@@ -41,7 +41,8 @@ max_util_pct = 70
 "+OpenROAD.ResizerTimingPostGRT" = "OpenROAD.RepairDesignPostGRT"
 
 [librelane]
-# EXPERIMENT gc: buffer long wires
+# EXPERIMENT ge: gc + PnR SDC over-constraint
+PNR_SDC_FILE = "dir::pnr.sdc"
 PNR_CORNERS = ["nom_tt_025C_5v00", "nom_ss_125C_4v50"]
 DESIGN_REPAIR_MAX_WIRE_LENGTH = 300
 GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH = 300

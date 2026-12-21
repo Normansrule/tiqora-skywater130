@@ -58,6 +58,7 @@
         "wedge": "true",
         "run_mode": "deep"
     },
+    "PNR_SDC_FILE": "dir::pnr.sdc",
     "PNR_CORNERS": [
         "nom_tt_025C_5v00",
         "nom_ss_125C_4v50"
