@@ -31,6 +31,8 @@ jobs:
         if: always()
         run: |
           f=$(ls targets/${{ matrix.target }}/runs/c/*-openroad-detailedrouting/*.drc | tail -1)
+          ls -la targets/${{ matrix.target }}/runs/c/*-openroad-detailedrouting/ targets/${{ matrix.target }}/runs/c/*-openroad-detailedrouting/*/ | head -40
+          head -c 3000 $f; echo; grep -c bbox $f || true
           timeout 300 python3 exp/drc.py $f
           cp $f violations.drc
       - uses: actions/upload-artifact@v7
