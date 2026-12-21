@@ -32,20 +32,48 @@ max_util_pct = 70
 # (targets run 50621319678, 31/55) failed max slew at every slow corner
 # (960/725/1325 pins nom/min/max_ss_125C_4v50) and at typical (55/22/88),
 # max capacitance (1-7 pins) and max fanout (2 nets) at every corner.
-# OpenROAD repaired only at LibreLane's default PnR corner (nom_tt), with a
-# 10% margin after global routing. Here it repairs at the slow corner too
-# (PNR_CORNERS), with the 30% post-route margins the sky130 tiles use, and
-# runs the post-route design repair a second time after ResizerTimingPostGRT
-# so the hold buffers that step inserts are repaired as well.
+# On gf180 OpenROAD's parasitic estimate is far below the extracted RC: a
+# run that repaired at nom_ss_125C_4v50 saw 0 slew violations there in the
+# mid-flow STA and 250 at signoff (targets run 50754505009). So this recipe
+# repairs against tighter limits than signoff: pnr_limits writes a PnR SDC
+# with a 2.0 ns max transition and 0.15 pF max capacitance (the signoff STA
+# keeps the PDK's 3.0 ns / library limits), repairs at the slow corner
+# first (PNR_CORNERS), buffers wires longer than 150 um, repairs again
+# after global routing with 30% margins, then repairs timing and runs the
+# design repair a second time after it, so the hold buffers it inserts are
+# repaired too. Delay cells and buf_1 are kept out of the netlist: the
+# repair used them as fanout buffers (dlyb_1, buf_1) and they could not
+# drive their loads. Clock-tree buffers are 60 um apart, at most 0.15 pF,
+# with sink clusters of at most 10 sinks and 30 um: with 50 um clusters a
+# leaf clkbuf_8 drove 0.2023 pF against its 0.2 pF limit.
+# Measured steps (targets runs, gf180-macro only): 300 um wires 49/55
+# (50749298739); plus the PnR limits 49/55 (50754498776, 144 pins at
+# max_ss, 2 capacitance); 200 um wires 48/55 (50756141722, 29 pins, 1
+# capacitance); plus 30 um clusters and no delay cells / buf_1 52/55
+# (50760707492, 6 pins); 150 um wires 55/55 (50762837192). Repairing at
+# max_ss_125C_4v50 instead of nom_ss made it worse (51/55, 50758197770),
+# as did 45% post-route margins (52/55, 50762849082). A PnR max transition
+# of 1.5 or 1.75 ns made OpenROAD's RepairDesignPostGPL exit with an error
+# (50752557462, 50756133923), so 2.0 ns is the floor here.
+[pnr_limits]
+max_transition_ns = 2.0
+max_capacitance_pf = 0.15
+
 [substituting_steps]
 "+OpenROAD.ResizerTimingPostGRT" = "OpenROAD.RepairDesignPostGRT"
 
 [librelane]
-PNR_CORNERS = ["nom_tt_025C_5v00", "nom_ss_125C_4v50"]
+PNR_CORNERS = ["nom_ss_125C_4v50", "nom_tt_025C_5v00"]
+DESIGN_REPAIR_MAX_WIRE_LENGTH = 150
+GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH = 150
 GRT_DESIGN_REPAIR_MAX_SLEW_PCT = 30
 GRT_DESIGN_REPAIR_MAX_CAP_PCT = 30
+CTS_DISTANCE_BETWEEN_BUFFERS = 60
+CTS_MAX_CAP = 0.15
+EXTRA_EXCLUDED_CELLS = ["gf180mcu_fd_sc_mcu7t5v0__dly*", "gf180mcu_fd_sc_mcu7t5v0__buf_1"]
 GRT_ADJUSTMENT = 0.15
 CTS_SINK_CLUSTERING_SIZE = 10
+CTS_SINK_CLUSTERING_MAX_DIAMETER = 30
 RUN_POST_GRT_DESIGN_REPAIR = 1
 RUN_POST_GRT_RESIZER_TIMING = 1
 PL_RESIZER_SETUP_SLACK_MARGIN = 1.0

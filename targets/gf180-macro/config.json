@@ -47,6 +47,8 @@
             "+OpenROAD.ResizerTimingPostGRT": "OpenROAD.RepairDesignPostGRT"
         }
     },
+    "PNR_SDC_FILE": "dir::pnr.sdc",
+    "SIGNOFF_SDC_FILE": "dir::signoff.sdc",
     "KLAYOUT_DRC_RUNSET": "pdk_dir::libs.tech/klayout/tech/drc/gf180mcu.drc",
     "KLAYOUT_DRC_DEFINES": {
         "feol": "true",
@@ -59,13 +61,22 @@
         "run_mode": "deep"
     },
     "PNR_CORNERS": [
-        "nom_tt_025C_5v00",
-        "nom_ss_125C_4v50"
+        "nom_ss_125C_4v50",
+        "nom_tt_025C_5v00"
     ],
+    "DESIGN_REPAIR_MAX_WIRE_LENGTH": 150,
+    "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 150,
     "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 30,
     "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 30,
+    "CTS_DISTANCE_BETWEEN_BUFFERS": 60,
+    "CTS_MAX_CAP": 0.15,
+    "EXTRA_EXCLUDED_CELLS": [
+        "gf180mcu_fd_sc_mcu7t5v0__dly*",
+        "gf180mcu_fd_sc_mcu7t5v0__buf_1"
+    ],
     "GRT_ADJUSTMENT": 0.15,
     "CTS_SINK_CLUSTERING_SIZE": 10,
+    "CTS_SINK_CLUSTERING_MAX_DIAMETER": 30,
     "RUN_POST_GRT_DESIGN_REPAIR": 1,
     "RUN_POST_GRT_RESIZER_TIMING": 1,
     "PL_RESIZER_SETUP_SLACK_MARGIN": 1.0,
