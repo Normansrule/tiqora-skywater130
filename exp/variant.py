@@ -1,13 +1,17 @@
-"""Floorplan variant for the congestion experiment (throwaway)."""
-import re, sys, subprocess, pathlib
+"""Floorplan variant for the congestion experiment (throwaway): patches core.json."""
+import json, sys, pathlib
+sys.path.insert(0, "syn/targets")
+import tapeout as T
 tgt, box, dens = sys.argv[1], float(sys.argv[2]), int(sys.argv[3])
-p = pathlib.Path(f"targets/{tgt}.toml")
-s = p.read_text()
-w, h = (float(v) for v in re.search(r"die_um = \[([\d.]+), ([\d.]+)\]", s).groups())
-cx, cy = round(w / 2), round(h / 2)
-b = box / 2
-s = re.sub(r"logic_box_um = \[[^\]]*\]", f"logic_box_um = [{cx-b:g}, {cy-b:g}, {cx+b:g}, {cy+b:g}]", s)
-s = re.sub(r"density_pct = \d+", f"density_pct = {dens}", s, count=1)
-p.write_text(s)
-subprocess.run([sys.executable, "syn/targets/tapeout.py", "generate"], check=True)
-print(re.search(r"logic_box_um = .*", s).group(0), "density", dens)
+w = T.load_world()
+t = w["targets"][tgt]
+W, H = t["floorplan"]["die_um"]
+cx, cy, b = round(W / 2), round(H / 2), box / 2
+t["floorplan"]["logic_box_um"] = [cx - b, cy - b, cx + b, cy + b]
+p = pathlib.Path(f"targets/{t['_stem']}/core.json")
+cfg = json.loads(p.read_text())
+cfg["FP_OBSTRUCTIONS"] = T.row_obstructions(t)
+cfg["PL_SOFT_OBSTRUCTIONS"] = T.soft_obstructions(t)
+cfg["PL_TARGET_DENSITY_PCT"] = dens
+p.write_text(json.dumps(cfg, indent=4) + "\n")
+print("logic box", t["floorplan"]["logic_box_um"], "density", dens)
