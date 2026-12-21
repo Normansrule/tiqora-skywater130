@@ -41,6 +41,19 @@ def deep(layer, x0, y0, x1, y1, px, py):
         return (x0, y0 - 2120, x1, y1, px, py)
     return None
 
+def ext(d):
+    def f(layer, x0, y0, x1, y1, px, py):
+        if px < 0:
+            return (x0, y0, x1 + d, y1, px, py)
+        if px > DIE_X:
+            return (x0 - d, y0, x1, y1, px, py)
+        if py < 0:
+            return (x0, y0, x1, y1 + d, px, py)
+        if py > DIE_Y:
+            return (x0, y0 - d, x1, y1, px, py)
+        return None
+    return f
+
 tracks = """li1 X 0.23 0.46
 li1 Y 0.17 0.34
 met1 X 0.17 0.34
@@ -58,6 +71,10 @@ if v in ("B", "D"):
     text = pins(cf)
 if v == "E":
     text = pins(deep)
+if v == "G":
+    text = pins(ext(500))
+if v == "H":
+    text = pins(ext(200))
 if v in ("C", "D"):
     p = root / "targets/openframe-sky130/exp.tracks"
     p.write_text(tracks)

@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [A, B, C, D, E, F]
+        variant: [G, H]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
