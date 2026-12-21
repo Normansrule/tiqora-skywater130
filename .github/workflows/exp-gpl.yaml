@@ -1,0 +1,33 @@
+name: exp-gpl
+on:
+  push:
+    branches: [exp-of-grt]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [caravel-sky130, openframe-sky130]
+        v: ['{}', '{"PL_TIMING_DRIVEN": false}', '{"PL_MAX_PHI_COEFFICIENT": 1.02}', '{"PL_TARGET_DENSITY_PCT": 20}', '{"GPL_CELL_PADDING": 4, "DPL_CELL_PADDING": 2}']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install librelane==3.0.14
+      - name: Core to global placement
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("targets/${{ matrix.target }}/core.json"); c = json.loads(p.read_text())
+          c.update(json.loads(${{ toJSON(matrix.v) }}))
+          p.write_text(json.dumps(c, indent=4) + "\n")
+          PY
+          librelane --docker-no-tty --dockerized --pdk sky130A --run-tag c --overwrite --to OpenROAD.DetailedPlacement targets/${{ matrix.target }}/core.json > flow.txt 2>&1 || true
+          grep -E "GPL-0(323|998|999|1014)|Divergence|max displacement|DPL-0|ERROR" flow.txt | head -30
+          log=$(ls targets/${{ matrix.target }}/runs/c/*-openroad-globalplacement/*.log | head -1)
+          grep -E "^ +[0-9]+ \|" $log | tail -4
