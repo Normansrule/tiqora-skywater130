@@ -21,11 +21,12 @@ times them at every corner and applies the signoff gates to a finished run.
                                        the gates, on a LibreLane run
   tapeout.py harden TARGET             run LibreLane (--dockerized) + gates,
                                        then gate-level lockstep on its netlist
-  tapeout.py glsim  TARGET --pdk-root DIR [--netlist NL] [--mutants]
+  tapeout.py glsim  TARGET --pdk-root DIR [--netlist NL] [--mutants] [--xtrace]
                                        gate-level lockstep: the target's
                                        netlist (synth or LibreLane final/nl)
                                        on the PDK's cell models against the
-                                       Tiny Tapeout RTL, every clock
+                                       Tiny Tapeout RTL, every clock;
+                                       --xtrace walks a mismatch's X back
   tapeout.py refresh-frames            re-extract frame port lists upstream
   tapeout.py report                    rewrite targets/STATUS.md
 
@@ -49,6 +50,7 @@ The rules `check` enforces (each one has a mutant in `mutants`):
 from __future__ import annotations
 
 import argparse
+import collections
 import copy
 import json
 import os
@@ -1268,9 +1270,12 @@ def pdk_dir(pdk_root: Path, name: str) -> Path:
     return pdk_root / name
 
 
-def run_glsim(world: dict, t: dict, pdk_root: Path, netlist: Path, mutate: str = "") -> int:
+def run_glsim(world: dict, t: dict, pdk_root: Path, netlist: Path, mutate: str = "",
+              xtrace: bool = False) -> int:
     """Gate-level lockstep: make -C test targets-gl with this netlist on the
-    PDK's own cell models. Returns the bench's exit status."""
+    PDK's own cell models. Returns the bench's exit status. With xtrace the
+    bench also dumps the netlist's instance until its first mismatch and,
+    if it failed, the X is traced back (gl_xtrace)."""
     pdk = world["pdks"][t["pdk"]]
     models = [pdk_dir(pdk_root, t["pdk"]) / m for m in pdk.get("gl_models", [])]
     if not models:
@@ -1290,13 +1295,314 @@ def run_glsim(world: dict, t: dict, pdk_root: Path, netlist: Path, mutate: str =
         nl = build_dir(t) / f"netlist_mut_{mutate}.v"
         nl.write_text(gl_mutate(netlist.read_text(), mutate, t))
     defs = [f"-D{d}" for d in pdk.get("gl_defines", []) + gl_bench_defines(world, t)]
+    extra = []
+    scope = gl_scope(world, t) if xtrace else ""
+    vcd = ROOT / "test" / "xtrace.vcd"
+    if scope:
+        dump = build_dir(t) / "xdump.v"
+        dump.write_text("module xdump;\n"
+                        f"  initial begin $dumpfile(\"xtrace.vcd\"); $dumpvars(2, {scope}); end\n"
+                        "  always @(tb_targets.mism) if (tb_targets.mism > 0) begin #30; $finish; end\n"
+                        "endmodule\n")
+        extra, defs = [dump], defs + ["-s", "xdump"]
+        vcd.unlink(missing_ok=True)
     cmd = ["make", "-s", "--no-print-directory", "-C", "test", "targets-gl",
            f"GL_NL={nl.resolve()}",
-           "GL_MODELS=" + " ".join(str(m.resolve()) for m in models),
+           "GL_MODELS=" + " ".join(str(m.resolve()) for m in models + extra),
            "GL_DEFS=" + " ".join(defs),
            f"GL_EXCLUDE=../{gl_replaced_rtl(t)}"]
     print("$ " + " ".join(cmd), flush=True)
-    return subprocess.run(cmd, cwd=ROOT).returncode
+    rc = subprocess.run(cmd, cwd=ROOT).returncode
+    if scope and rc and vcd.exists():
+        for line in gl_xtrace(vcd, nl, scope, models):
+            print(line, flush=True)
+    if scope:
+        vcd.unlink(missing_ok=True)
+    return rc
+
+
+def gl_scope(world: dict, t: dict) -> str:
+    """The bench's hierarchical path to the instance the netlist stands in
+    for (test/tb_targets.sv; a carrier's core sits inside its wrapper)."""
+    tb = (ROOT / "test" / "tb_targets.sv").read_text()
+    top, _ = synth_top(world, t)
+    path = []
+    if t["kind"] == "carrier":
+        for f in sorted((ROOT / "src" / "targets").glob("*.sv")):
+            txt = f.read_text()
+            m = re.search(rf"^\s*{re.escape(top)}\s+(?:#\(.*?\)\s*)?(\w+)\s*\(", txt, re.M | re.S)
+            mod = re.search(r"^\s*module\s+(\w+)", txt, re.M)
+            if m and mod and mod.group(1) != top:
+                path, top = [m.group(1)], mod.group(1)
+                break
+        else:
+            return ""
+    m = re.search(rf"^\s*{re.escape(top)}\s+(?:#\(.*?\)\s*)?(\w+)\s*\(", tb, re.M | re.S)
+    return ".".join(["tb_targets", m.group(1)] + path) if m else ""
+
+
+def gl_xtrace(vcd: Path, netlist: Path, scope: str, models: list[Path]) -> list[str]:
+    """The first X on an output of the dumped instance after reset, walked
+    back through the netlist (xt_trace)."""
+    outs = xt_cell_outputs(models)
+    insts, drivers = xt_parse_netlist(netlist.read_text(), outs)
+    sig = xt_parse_vcd(vcd, scope)
+    rel = next((tt for tt, vv in sig.get(("", "rst_n"), []) if vv == "1"), None)
+    if rel is None:
+        rel = next((tt for tt, vv in sig.get(("", "rst"), []) if vv == "0"), 0)
+    first = None
+    port_outs = set()
+    for m in re.finditer(r"\boutput\s+(?:wire\s+|reg\s+)?(?:\[(\d+):(\d+)\]\s*)?(\\\S+\s|[A-Za-z_]\w*)",
+                         netlist.read_text()):
+        name = xt_norm(m.group(3))
+        if m.group(1) is None:
+            port_outs.add(name)
+        else:
+            hi, lo = int(m.group(1)), int(m.group(2))
+            port_outs |= {f"{name}[{i}]" for i in range(min(hi, lo), max(hi, lo) + 1)}
+    for (sc, name), ch in sig.items():
+        if sc or name not in port_outs:
+            continue
+        for tt, vv in ch:
+            if tt > rel and vv in "xz":
+                if first is None or tt < first[0]:
+                    first = (tt, name)
+                break
+    lines = [f"X trace ({scope}, {len(insts)} instances): reset released at {rel} ps; "
+             f"first X on an output: {first[1] + ' at ' + str(first[0]) + ' ps' if first else 'none'}"]
+    if first:
+        lines += xt_trace(insts, drivers, sig, first[1], first[0])
+    return lines
+
+
+
+
+# --------------------------------------------------------------------------
+# X trace: when the gate-level bench sees an X the RTL does not have, walk
+# the routed netlist back from the first X output to where the X came from
+# (a flip-flop never loaded since time 0, a cell whose output went X with
+# every input known, a constant X, or a top input). Diagnostics only: it
+# reads a VCD of the netlist's instance and changes no verdict.
+# --------------------------------------------------------------------------
+
+def xt_cell_outputs(models):
+    """module name -> set of output port names, from the cell model files."""
+    outs = {}
+    for m in models:
+        cur = None
+        for line in Path(m).read_text(errors="replace").splitlines():
+            mm = re.match(r"\s*module\s+(\S+?)\s*[(;#]", line)
+            if mm:
+                cur = mm.group(1)
+                outs.setdefault(cur, set())
+                continue
+            if cur:
+                mo = re.match(r"\s*output\s+(?:reg\s+|wire\s+)?([^;]+);", line)
+                if mo:
+                    for p in mo.group(1).split(","):
+                        p = p.strip().split()[-1] if p.strip() else ""
+                        if p:
+                            outs[cur].add(p)
+                if re.match(r"\s*endmodule", line):
+                    cur = None
+    return outs
+
+
+def xt_norm(name):
+    name = name.strip()
+    if name.startswith("\\"):
+        name = name[1:]
+    return re.sub(r"\s+\[", "[", name.strip())
+
+
+def xt_parse_netlist(text, outs):
+    """instances: name -> (cell, {pin: net}); drivers: net -> (inst, pin)."""
+    text = re.sub(r"//[^\n]*", "", text)
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    insts, drivers = {}, {}
+    body = text
+    for m in re.finditer(r"(?m)^\s*(\\?\S+)\s+(\\\S+\s|[A-Za-z_][\w$]*)\s*\(\s*\.(.*?)\)\s*;", body, flags=re.S):
+        cell, inst, conns = m.group(1), xt_norm(m.group(2)), "." + m.group(3) + ")"
+        if cell in ("module", "input", "output", "wire", "assign", "inout"):
+            continue
+        pins = {}
+        for pm in re.finditer(r"\.(\w+)\s*\(\s*((?:\\\S+\s)?[^()]*?)\s*\)", conns):
+            pins[pm.group(1)] = xt_norm(pm.group(2))
+        insts[inst] = (cell, pins)
+        for p, n in pins.items():
+            if p in outs.get(cell, ()):
+                drivers[n] = (inst, p)
+    for m in re.finditer(r"assign\s+(\\\S+\s|[^=\s]+)\s*=\s*(\\\S+\s|[^;\s]+)\s*;", body):
+        lhs, rhs = xt_norm(m.group(1)), xt_norm(m.group(2))
+        insts["assign:" + lhs] = ("assign", {"A": rhs, "X": lhs})
+        drivers[lhs] = ("assign:" + lhs, "X")
+    return insts, drivers
+
+
+def xt_parse_vcd(path, scope_prefix):
+    """{(scope, var): [(time, value)]} for scopes under scope_prefix, scalar
+    vars plus vector bits as var[i]."""
+    ids, sig = {}, {}
+    stack = []
+    t = 0
+    pre = scope_prefix.split(".")
+    with open(path) as f:
+        in_defs = True
+        for line in f:
+            if in_defs:
+                tok = line.split()
+                if not tok:
+                    continue
+                if tok[0] == "$scope":
+                    stack.append(xt_norm(" ".join(tok[2:-1])))
+                elif tok[0] == "$upscope":
+                    stack.pop()
+                elif tok[0] == "$var":
+                    width, code = int(tok[2]), tok[3]
+                    rest = tok[4:-1]
+                    name = xt_norm(rest[0])
+                    rng = rest[1] if len(rest) > 1 else ""
+                    if stack[:len(pre)] != pre:
+                        continue
+                    sc = ".".join(stack[len(pre):])
+                    lsb = 0
+                    mr = re.match(r"\[(\d+):(\d+)\]", rng)
+                    if mr:
+                        lsb = int(mr.group(2))
+                    elif re.match(r"\[(\d+)\]", rng):
+                        name = name + rng
+                    ids.setdefault(code, []).append((sc, name, width, lsb, int(mr.group(1)) if mr else None))
+                elif tok[0] == "$enddefinitions":
+                    in_defs = False
+                continue
+            line = line.strip()
+            if not line:
+                continue
+            c = line[0]
+            if c == "#":
+                t = int(line[1:])
+            elif c in "01xzXZ":
+                code = line[1:]
+                for (sc, name, w, lsb, msb) in ids.get(code, ()):
+                    sig.setdefault((sc, name), []).append((t, c.lower()))
+            elif c in "bB":
+                val, code = line[1:].split()
+                for (sc, name, w, lsb, msb) in ids.get(code, ()):
+                    val2 = val.lower().rjust(w, val[0].lower() if val[0].lower() in "xz" else "0")
+                    if w == 1:
+                        sig.setdefault((sc, name), []).append((t, val2[-1]))
+                    else:
+                        hi = msb if msb is not None else w - 1
+                        for i in range(w):
+                            bit = hi - i if hi >= lsb else hi + i
+                            sig.setdefault((sc, f"{name}[{bit}]"), []).append((t, val2[i]))
+    return sig
+
+
+def xt_value_at(ch, t, before=False):
+    """value of a change list at time t (after the events at t, or before)."""
+    v = "x"
+    for (tt, vv) in ch:
+        if tt < t or (tt == t and not before):
+            v = vv
+        else:
+            break
+    return v
+
+
+def xt_onset(ch, t):
+    """start of the X/Z interval containing time t."""
+    start = None
+    for (tt, vv) in ch:
+        if tt > t:
+            break
+        if vv in "xz":
+            if start is None:
+                start = tt
+        else:
+            start = None
+    return start if start is not None else 0
+
+
+XT_SEQ_CLK = ("CLK", "GATE", "GATE_N", "CLK_N")
+
+
+def xt_trace(insts, drivers, sig, net, t, limit=20000, show=8):
+    """Breadth-first walk back from an X on net at time t through every
+    input that is X when the cell's output turned X. Leaves are
+      ORIGIN    a cell whose output went X while every input was known, or
+                an input tied to a constant X
+      UNINIT    a flip-flop whose output has been X since time 0
+      INPUT     a top-level input
+    Prints the chain to each of the first leaves found."""
+    parent = {}
+    info = {}
+    leaves = []
+    q = collections.deque([(net, t)])
+    parent[(net, t)] = None
+    while q and len(parent) < limit:
+        node = q.popleft()
+        n, tt = node
+        if n not in drivers:
+            kind = "CONST-X" if re.match(r"\d*'b[xz]", n) else "INPUT"
+            leaves.append((kind, node))
+            info[node] = f"{n} ({'constant X' if kind == 'CONST-X' else 'top input'})"
+            continue
+        inst, opin = drivers[n]
+        cell, pins = insts[inst]
+        ch = sig.get((inst, opin))
+        on = xt_onset(ch, tt) if ch else tt
+        seq = next((p for p in XT_SEQ_CLK if p in pins), None)
+        # a flop loaded the X at the clock edge one unit before its onset;
+        # a combinational cell is X now because an input is X now
+        tv = (on - 1 if on > 0 else 0) if seq else tt
+        vals = {}
+        for p, pn in pins.items():
+            c = sig.get((inst, p))
+            vals[p] = xt_value_at(c, tv) if c else "?"
+        desc = " ".join(f"{p}={v}" + (f"({pins[p]})" if seq and p != opin else "") for p, v in sorted(vals.items()))
+        info[node] = f"t={on}ps {inst} ({cell}) .{opin} X  [{desc}]  net {n}"
+        if seq and on == 0 and all(v in "xz" for (_, v) in (ch or [(0, "x")])):
+            leaves.append(("UNINIT", node))
+            continue
+        outs = xt_outs_of(cell, pins, drivers, inst)
+        xin = [p for p in pins if p not in outs and vals.get(p, "?") in "xz"]
+        if not xin:
+            leaves.append(("ORIGIN", node))
+            continue
+        if seq and on == 0:
+            leaves.append(("UNINIT", node))
+            continue
+        for p in xin:
+            nn = (pins[p], tv)
+            if re.match(r"\d*'b[xz]", pins[p]):
+                nn = (pins[p], tv)
+            if nn not in parent:
+                parent[nn] = node
+                q.append(nn)
+    order = {"ORIGIN": 0, "CONST-X": 0, "INPUT": 1, "UNINIT": 2}
+    leaves.sort(key=lambda l: order[l[0]])
+    kinds = {}
+    for k, _ in leaves:
+        kinds[k] = kinds.get(k, 0) + 1
+    lines = [f"  walked {len(parent)} X nets; leaves: " + ", ".join(f"{k} {v}" for k, v in sorted(kinds.items()))]
+    done = 0
+    for kind, node in leaves:
+        if done >= show:
+            break
+        done += 1
+        chain = []
+        x = node
+        while x is not None:
+            chain.append(info.get(x, str(x)))
+            x = parent[x]
+        lines.append(f"  [{kind}] chain from the leaf to the output:")
+        lines += ["    " + c for c in chain]
+    return lines
+
+
+def xt_outs_of(cell, pins, drivers, inst):
+    return {p for p, n in pins.items() if drivers.get(n) == (inst, p)}
 
 
 def gl_drive_delayed(model: Path, bd: Path) -> Path:
@@ -1631,7 +1937,7 @@ def harden(world: dict, t: dict, extra: list[str]) -> int:
             nl = ROOT / "targets" / t["_stem"] / "runs" / stage / "final" / "nl"
             top, _ = synth_top(world, t)
             pdk_root = Path(os.environ.get("PDK_ROOT", Path.home() / ".ciel"))
-            g = run_glsim(world, t, pdk_root, nl / f"{top}.nl.v") if (nl / f"{top}.nl.v").exists() else 2
+            g = run_glsim(world, t, pdk_root, nl / f"{top}.nl.v", xtrace=True) if (nl / f"{top}.nl.v").exists() else 2
             print(f"G7    gate-level lockstep on final/nl/{top}.nl.v ({t['pdk']} cell models): {'PASS' if g == 0 else 'FAIL'}")
             verdicts[stage] += f", G7 {'PASS' if g == 0 else 'FAIL'}"
             ok_all &= g == 0
@@ -1665,6 +1971,8 @@ def main(argv=None) -> int:
     p.add_argument("--netlist", default="")
     p.add_argument("--mutants", action="store_true",
                    help="also break the netlist each way in GL_MUTANTS; each must fail")
+    p.add_argument("--xtrace", action="store_true",
+                   help="on a mismatch, trace the first X output back through the netlist")
     p = sub.add_parser("signoff")
     p.add_argument("target")
     p.add_argument("metrics")
@@ -1733,7 +2041,7 @@ def main(argv=None) -> int:
             print("pass --pdk-root (the directory holding the PDK)")
             return 2
         nl = Path(a.netlist) if a.netlist else gl_netlist_default(t)
-        rc = run_glsim(world, t, Path(a.pdk_root), nl)
+        rc = run_glsim(world, t, Path(a.pdk_root), nl, xtrace=a.xtrace)
         print(f"glsim {t['_stem']} on {nl.name}: {'PASS' if rc == 0 else 'FAIL'}")
         if rc or not a.mutants:
             return rc
