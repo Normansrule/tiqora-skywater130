@@ -212,7 +212,16 @@ module tb_targets;
 `endif
         ui = 8'h08;
         repeat (20) @(posedge clk);
-        rst_n = 1'b1;
+        // Leave reset with a non-blocking update, as a synchronous input
+        // with hold time does: every flip-flop samples rst_n low on this
+        // edge and high from the next one. A blocking update here raced the
+        // clock: in a routed netlist the clock reaches each flip-flop
+        // through a tree of zero-delay buffers, a few delta cycles after
+        // this edge, by which time the new rst_n had reached some of their
+        // D pins, so part of the core left reset a clock early and loaded X
+        // from never-written registers (G7 on sky130-macro, targets run
+        // 50621319678: dbg_pc from dmem_addr, then uo X from cycle 16).
+        rst_n <= 1'b1;
         while (!r_uo[5] && cyc < TIMEOUT) begin
             @(posedge clk);
             cyc = cyc + 1;
