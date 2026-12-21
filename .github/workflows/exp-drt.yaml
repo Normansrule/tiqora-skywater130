@@ -31,4 +31,10 @@ jobs:
         if: always()
         run: |
           f=$(ls targets/${{ matrix.target }}/runs/c/*-openroad-detailedrouting/*.drc | tail -1)
-          python3 exp/drc.py $f
+          timeout 300 python3 exp/drc.py $f
+          cp $f violations.drc
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: drc
+          path: violations.drc
