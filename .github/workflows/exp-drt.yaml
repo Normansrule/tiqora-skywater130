@@ -1,0 +1,40 @@
+name: exp-drt
+on:
+  push:
+    branches: [exp-of-drt]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  wrapper:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [A, B, C, D, E, F]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install librelane==3.0.14
+      - uses: actions/download-artifact@v5
+        with:
+          name: openframe-sky130
+          path: targets/openframe-sky130/runs
+          run-id: 50621319678
+          github-token: ${{ github.token }}
+      - name: Template and variant
+        run: |
+          ls targets/openframe-sky130/runs targets/openframe-sky130/runs/core/final
+          python3 -c "import sys; sys.path.insert(0,'syn/targets'); import tapeout as T; w=T.load_world(); T.fetch_upstream(w, w['targets']['openframe-sky130'])"
+          python3 exp/variant.py ${{ matrix.variant }}
+      - name: Wrapper to detailed routing
+        run: |
+          set -o pipefail
+          librelane --docker-no-tty --dockerized --pdk sky130A --run-tag w --overwrite --to OpenROAD.DetailedRouting targets/openframe-sky130/wrapper.json 2>&1 | tee wr.log | grep -E "DRT-1231|DRT-0074|ERROR|Flow complete|Total wire length|Number of violations" | head -80
+      - if: always()
+        run: |
+          grep -o "Pin PIN/[^ ]*" wr.log | sort -u | tee fails.txt | head -60; echo "failing pins: $(wc -l < fails.txt)"
+          find targets/openframe-sky130/runs/w -name "*.log" -path "*detailedrouting*" | head -3 | xargs -r tail -40
