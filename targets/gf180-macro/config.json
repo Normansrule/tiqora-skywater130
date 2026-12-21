@@ -61,7 +61,7 @@
         "run_mode": "deep"
     },
     "PNR_CORNERS": [
-        "nom_ss_125C_4v50",
+        "max_ss_125C_4v50",
         "nom_tt_025C_5v00"
     ],
     "DESIGN_REPAIR_MAX_WIRE_LENGTH": 200,
@@ -72,6 +72,11 @@
     "CTS_MAX_CAP": 0.15,
     "GRT_ADJUSTMENT": 0.15,
     "CTS_SINK_CLUSTERING_SIZE": 10,
+    "CTS_CLK_BUFFERS": [
+        "gf180mcu_fd_sc_mcu7t5v0__clkbuf_12",
+        "gf180mcu_fd_sc_mcu7t5v0__clkbuf_16",
+        "gf180mcu_fd_sc_mcu7t5v0__clkbuf_20"
+    ],
     "RUN_POST_GRT_DESIGN_REPAIR": 1,
     "RUN_POST_GRT_RESIZER_TIMING": 1,
     "PL_RESIZER_SETUP_SLACK_MARGIN": 1.0,
