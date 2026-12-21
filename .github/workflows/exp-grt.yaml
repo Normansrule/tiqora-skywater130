@@ -11,8 +11,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [openframe-sky130]
-        v: ["440 50", "600 50", "600 35", "800 30"]
+        include:
+          - { target: caravel-sky130, v: "600 50 1" }
+          - { target: caravel-sky130, v: "600 40 1" }
+          - { target: caravel-sky130, v: "800 40 1" }
+          - { target: caravel-sky130, v: "600 50 0" }
+          - { target: openframe-sky130, v: "800 40 1" }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
