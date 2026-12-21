@@ -2,7 +2,7 @@
 import re, sys, collections
 boxes = []
 for line in open(sys.argv[1]):
-    m = re.search(r"bbox = \( ([\d.]+), ([\d.]+) \) - \( ([\d.]+), ([\d.]+) \) on Layer (\S+)", line)
+    m = re.search(r"bbox = \(([\d.]+), ([\d.]+)\) - \(([\d.]+), ([\d.]+)\) on Layer (\S+)", line)
     if m:
         boxes.append(tuple(float(v) for v in m.groups()[:4]) + (m.group(5),))
 print("overflow boxes:", len(boxes))
