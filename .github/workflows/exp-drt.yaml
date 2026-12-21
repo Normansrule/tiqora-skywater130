@@ -1,0 +1,34 @@
+name: exp-drt
+on:
+  push:
+    branches: [exp-of-grt]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [caravel-sky130]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install librelane==3.0.14
+      - name: Core to detailed routing, 3 iterations
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("targets/${{ matrix.target }}/core.json"); c = json.loads(p.read_text())
+          c["DRT_OPT_ITERS"] = 3
+          p.write_text(json.dumps(c, indent=4) + "\n")
+          PY
+          librelane --docker-no-tty --dockerized --pdk sky130A --run-tag c --overwrite --to OpenROAD.DetailedRouting targets/${{ matrix.target }}/core.json 2>&1 | grep -E 'DRT-0199|GRT-0018|DPL|ERROR' || true
+      - name: Where the violations are
+        if: always()
+        run: |
+          f=$(ls targets/${{ matrix.target }}/runs/c/*-openroad-detailedrouting/*.drc | tail -1)
+          python3 exp/drc.py $f
