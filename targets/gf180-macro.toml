@@ -45,10 +45,10 @@ max_capacitance_pf = 0.15
 "+OpenROAD.ResizerTimingPostGRT" = "OpenROAD.RepairDesignPostGRT"
 
 [librelane]
-# EXPERIMENT gm: gi + clock cluster diameter 30 + no delay cells or buf_1 as repair buffers
+# EXPERIMENT gn: gm with 150 um wires
 PNR_CORNERS = ["nom_ss_125C_4v50", "nom_tt_025C_5v00"]
-DESIGN_REPAIR_MAX_WIRE_LENGTH = 200
-GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH = 200
+DESIGN_REPAIR_MAX_WIRE_LENGTH = 150
+GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH = 150
 GRT_DESIGN_REPAIR_MAX_SLEW_PCT = 30
 GRT_DESIGN_REPAIR_MAX_CAP_PCT = 30
 CTS_DISTANCE_BETWEEN_BUFFERS = 60
