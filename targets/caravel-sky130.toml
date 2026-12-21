@@ -32,13 +32,16 @@ io_delay_pct = 20
 # each pin opposite the frame pin it is wired to, so the wrapper's wires
 # are each about 40 um and the long pad wires, with their repeaters, are
 # inside the core where design repair can buffer them. Standard-cell rows
-# only in 30 um bands every 400 um and in the 440 um logic box in the
+# only in 30 um bands every 400 um and in the 600 um logic box in the
 # middle (tapeout.py row_obstructions), so the core is not a sea of fill.
+# The box is 600 um: at 440 um global routing overflowed inside it
+# (openframe: 295, targets run 50762845085), at 600 um it had 0 (exp-grt
+# run 50766857454, same core to the same step).
 die_um = [2840, 3440]
 density_pct = 50
 max_util_pct = 45
 row_bands_um = [400, 30]
-logic_box_um = [1200, 1500, 1640, 1940]
+logic_box_um = [1120, 1420, 1720, 2020]
 pin_pitch_um = 2.7
 
 [signoff]

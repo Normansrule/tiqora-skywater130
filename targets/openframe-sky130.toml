@@ -31,13 +31,15 @@ io_delay_pct = 20
 # ring 36-78 um from each edge): 100 um margin, each pin opposite the frame
 # pin it is wired to, so the wrapper's wires are each about 100 um and the
 # long pad wires, with their repeaters, are inside the core. Standard-cell
-# rows only in 30 um bands every 400 um and in the 440 um logic box in the
-# middle (tapeout.py row_obstructions).
+# rows only in 30 um bands every 400 um and in the 600 um logic box in the
+# middle (tapeout.py row_obstructions). The box is 600 um: at 440 um global
+# routing overflowed inside it (295, targets run 50762845085), at 600 um it
+# had 0 (exp-grt run 50766857454, same core to the same step).
 die_um = [2966, 4566]
 density_pct = 50
 max_util_pct = 45
 row_bands_um = [400, 30]
-logic_box_um = [1263, 2063, 1703, 2503]
+logic_box_um = [1183, 1983, 1783, 2583]
 pin_pitch_um = 2.7
 
 [signoff]
