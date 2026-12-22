@@ -50,6 +50,8 @@
             "+OpenROAD.ResizerTimingPostGRT": "OpenROAD.RepairDesignPostGRT"
         }
     },
+    "PNR_SDC_FILE": "dir::pnr.sdc",
+    "SIGNOFF_SDC_FILE": "dir::signoff.sdc",
     "VERILOG_DEFINES": [
         "TP_SKY130_DRIVE",
         "TIQORA_MODES"
