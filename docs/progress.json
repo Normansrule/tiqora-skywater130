@@ -76,8 +76,13 @@
         },
         {
           "step": "full sky130 chip with the modes",
-          "state": "todo",
-          "next": "71,134 µm² of cells (MODES=1 bash syn/area_sky130.sh, main 3684851, 2026-10-27), 62% of the 3x2 die; never tried in layout"
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v31-modes 26f9a69, 2026-12-22",
+            "command": "python3 syn/targets/tapeout.py harden sky130-macro-modes (targets run 51185039384)",
+            "result": "sky130 hard macro with the modes, 460 x 460 µm, 25 ns: 55/55 signoff gates (setup +1.070 ns max_ss_100C_1v60, hold +0.134 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 56.3%) and G7: the routed netlist in lockstep with the TIQORA_MODES RTL on the CPU -> GPU -> TPU -> CPU program, 175 result slots and 46 traps checked, 4/4 netlist mutants caught"
+          }
         }
       ]
     },
