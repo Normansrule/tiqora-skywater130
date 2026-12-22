@@ -48,3 +48,35 @@ file = "src/targets/openframe_project_wrapper.sv"
 find = "        .gpio_oeb(gpio_oeb),"
 replace = "        .gpio_oeb(),"
 why = "the wrapper drops the core's output enables"
+
+# The CPU / GPU / TPU modes macro (sky130-macro-modes). These lines are in
+# the RTL that both the reference and the macro are built from, so lockstep
+# alone cannot see them; the modes bench must catch each one through its
+# result slots and trap log, checked against sw/modes_model.py.
+[[mutant]]
+file = "src/accel/tp_simd.sv"
+find = "tp_pkg::GF3_ADDS: y[8*i +: 8] = s[8] ? 8'hFF : s[7:0];"
+replace = "tp_pkg::GF3_ADDS: y[8*i +: 8] = s[7:0];"
+why = "the GPU saturating add wraps instead"
+bench = ["make", "-s", "-C", "test", "targets-bench-modes"]
+
+[[mutant]]
+file = "src/accel/tp_mac.sv"
+find = "tp_pkg::UF3_MAC: acc <= acc + dot;"
+replace = "tp_pkg::UF3_MAC: acc <= dot;"
+why = "TMAC overwrites the TPU accumulator instead of adding to it"
+bench = ["make", "-s", "-C", "test", "targets-bench-modes"]
+
+[[mutant]]
+file = "src/core/tp_ncore.sv"
+find = "if (is_gpu) legal = (mode == tp_pkg::MODE_GPU) && (f7 == 7'h00);"
+replace = "if (is_gpu) legal = (f7 == 7'h00);"
+why = "a GPU instruction outside GPU mode runs instead of trapping as illegal"
+bench = ["make", "-s", "-C", "test", "targets-bench-modes"]
+
+[[mutant]]
+file = "src/core/tp_ncore.sv"
+find = "else if (state == S_XP && is_mx && f3 == tp_pkg::MF3_SET) mode <= ir[21:20];"
+replace = "else if (state == S_XP && is_mx && f3 == tp_pkg::MF3_SET) mode <= {ir[20], ir[21]};"
+why = "MSET swaps GPU and TPU: the CPU -> GPU -> TPU -> CPU switches go to the wrong mode"
+bench = ["make", "-s", "-C", "test", "targets-bench-modes"]

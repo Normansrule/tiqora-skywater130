@@ -1,0 +1,6 @@
+{
+  "verdict": "PASS: core 55/55, G7 PASS with 4/4 netlist mutants caught and the clock-tree variant unchanged (setup +1.070 ns max_ss_100C_1v60, hold +0.134 ns min_ff_n40C_1v95, slew/cap/fanout 0 at every corner, util 56.3%) — run 51185039384",
+  "measured": "LibreLane 3.0.14 --dockerized, tapeout.py signoff + G7 (Icarus, PDK cell models; modes.hex, xpulse.hex, isa.hex, wrap.hex against the TIQORA_MODES RTL), GitHub targets workflow",
+  "run": "https://github.com/Normansrule/tiqora-skywater130/actions/runs/51185039384",
+  "commit": "26f9a69"
+}

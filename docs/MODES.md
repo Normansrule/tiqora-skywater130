@@ -57,8 +57,11 @@ tests check this at the TRIG0 pin.
 | MSET issue to next issue | | 28 to 32 clocks (ADDI: 18 at best) | same |
 
 At 71,134 µm² the modes build would be 62% of the 3x2 tile, against 44%
-without it, and it has never been through layout. That is the reason it is
-kept out of the tile. Most of the
+without it. That is the reason it is kept out of the tile. The full sky130
+chip has been through layout as its own hard macro, `sky130-macro-modes`
+(targets/README.md): 460 × 460 µm at 25 ns, 55/55 signoff gates and the
+routed netlist in lockstep with this build's RTL on `test/modes.hex`, every
+result slot and trap checked (measured, targets run 51185039384). Most of the
 added area is the eight 8×8 multipliers (four in `PMUL.B`, four in `TMAC`).
 
 ## From C

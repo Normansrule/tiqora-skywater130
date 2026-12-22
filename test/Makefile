@@ -118,6 +118,7 @@ prog:
 	python3 ../sw/mkunmapped.py unmapped.hex
 	python3 ../sw/mkfsmcov.py fsmcov.hex
 	python3 ../sw/mkfsmcov.py fsmcov_loop.hex --loop
+	python3 ../sw/mkmodes.py $(SEED) >/dev/null
 
 unit:
 	@sh iv.sh -g2012 -o tb_unit.vvp -s tb_unit $(RTL) tb_unit.sv
@@ -178,7 +179,9 @@ targets: prog
 	verilator --lint-only -Wall --timing $(TARGET_RTL) --top-module openframe_project_wrapper
 	verilator --lint-only -Wall --timing -DUSE_POWER_PINS $(TARGET_RTL) --top-module user_project_wrapper
 	verilator --lint-only -Wall --timing -DUSE_POWER_PINS $(TARGET_RTL) --top-module openframe_project_wrapper
+	verilator --lint-only -Wall --timing -DTIQORA_MODES $(MODES_TARGET_RTL) --top-module tiqora_macro_modes
 	$(MAKE) --no-print-directory targets-bench
+	$(MAKE) --no-print-directory targets-bench-modes
 	python3 ../syn/targets/tapeout.py mutants
 	python3 ../syn/targets/tapeout.py rtl-mutants
 
@@ -188,6 +191,16 @@ targets-bench:
 	sh vv.sh tb_targets.vvp +PROG=isa.hex +SEED=$(SEED)
 	sh vv.sh tb_targets.vvp +PROG=wrap.hex +SEED=$(SEED)
 
+# The CPU / GPU / TPU modes macro (targets/sky130-macro-modes.toml): the
+# reference is the Tiny Tapeout top built with TIQORA_MODES too, and on
+# modes.hex the bench checks every result slot and trap (TB_MODES). The
+# variables are the ones the target's [lockstep] table gives G7.
+MODES_TARGET_RTL = $(MODES_RTL) $(SRC)/targets/tiqora_macro.sv $(SRC)/targets/tiqora_macro_modes.sv
+MODES_PROGS = modes.hex xpulse.hex isa.hex wrap.hex
+targets-bench-modes:
+	@sh iv.sh -g2012 -DTIQORA_MODES -DTB_MODES -DTB_NO_CAR -DTB_NO_OPF -o tb_targets_modes.vvp -s tb_targets $(TARGET_RTL) $(SRC)/accel/tp_simd.sv $(SRC)/accel/tp_mac.sv $(SRC)/targets/tiqora_macro_modes.sv qspi_model.sv tb_targets.sv
+	@for p in $(MODES_PROGS); do sh vv.sh tb_targets_modes.vvp +PROG=$$p +SEED=$(SEED) || exit 1; done
+
 # Gate-level lockstep (python3 syn/targets/tapeout.py glsim TARGET): the same
 # bench and programs with one target's netlist, on its PDK's cell models, in
 # place of that target's RTL (GL_EXCLUDE). tapeout.py fills in the variables.
@@ -195,12 +208,13 @@ GL_NL ?=
 GL_MODELS ?=
 GL_DEFS ?=
 GL_EXCLUDE ?=
+# a target's [lockstep] table may add RTL to the bench and pick its programs
+GL_RTL ?=
+GL_PROGS ?= xpulse.hex isa.hex wrap.hex
 targets-gl: prog
 	@test -n "$(GL_NL)" || { echo "targets-gl: run it through tapeout.py glsim"; exit 2; }
-	@sh iv.sh -g2012 $(GL_DEFS) -o tb_targets_gl.vvp -s tb_targets $(filter-out $(GL_EXCLUDE),$(TARGET_RTL)) $(GL_NL) $(GL_MODELS) qspi_model.sv tb_targets.sv
-	sh vv.sh tb_targets_gl.vvp +PROG=xpulse.hex +SEED=$(SEED)
-	sh vv.sh tb_targets_gl.vvp +PROG=isa.hex +SEED=$(SEED)
-	sh vv.sh tb_targets_gl.vvp +PROG=wrap.hex +SEED=$(SEED)
+	@sh iv.sh -g2012 $(GL_DEFS) -o tb_targets_gl.vvp -s tb_targets $(filter-out $(GL_EXCLUDE),$(TARGET_RTL)) $(GL_RTL) $(GL_NL) $(GL_MODELS) qspi_model.sv tb_targets.sv
+	@for p in $(GL_PROGS); do sh vv.sh tb_targets_gl.vvp +PROG=$$p +SEED=$(SEED) || exit 1; done
 
 clean-sim:
 	rm -rf .zig-cache-test .zig-cache-act run_* tb_run_* readme_*

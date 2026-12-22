@@ -1,0 +1,85 @@
+# sky130-macro-modes — the full sky130 chip with the CPU / GPU / TPU modes:
+# the plain-pin macro built with TIQORA_MODES (docs/MODES.md), for a chip
+# with room for the mode register, the GPU byte-SIMD unit and the TPU MAC.
+# The Tiny Tapeout tile never has them (syn/tile_identity.sh proves its
+# netlist does not change); this target is where they are hardened.
+name = "sky130-macro-modes"
+kind = "macro"
+summary = "Hard macro for a full sky130 chip, with the CPU/GPU/TPU modes"
+pdk = "sky130A"
+
+# The sky130-macro recipe, which passed 55/55 and G7 (targets run
+# 50766247310): the Tiny Tapeout build's slew, RC and repair settings by
+# name (rule T9), and its second post-route design repair.
+inherit_tt = ["VERILOG_DEFINES", "LAYERS_RC", "GRT_DESIGN_REPAIR_MAX_SLEW_PCT", "GRT_DESIGN_REPAIR_MAX_CAP_PCT", "SYNTH_EXCLUDED_CELL_FILE", "PNR_EXCLUDED_CELL_FILE", "CTS_DISTANCE_BETWEEN_BUFFERS", "GRT_RESIZER_HOLD_SLACK_MARGIN", "meta.substituting_steps"]
+
+[design]
+top = "tiqora_macro_modes"
+files = ["src/accel/tp_simd.sv", "src/accel/tp_mac.sv", "src/targets/tiqora_macro.sv", "src/targets/tiqora_macro_modes.sv"]
+# added to the inherited VERILOG_DEFINES (TP_SKY130_DRIVE)
+defines = ["TIQORA_MODES"]
+clock_port = "clk"
+# 25 ns, as sky130-macro (which closed with +4.63 ns at max_ss_100C_1v60).
+clock_period_ns = 25.0
+io_delay_pct = 20
+
+[floorplan]
+# Sized from measurement: 78,293 um2 of cells (tapeout.py synth, Yosys 0.33,
+# sky130_fd_sc_hd tt liberty), 37.0% of 460 x 460. sky130-macro placed at
+# 62.3% from 38.2% synthesised (run 50766247310); at the same ratio this die
+# places near 60%, under the 70% signoff cap. 440 x 440 (40.4%) would put
+# it near 66%.
+die_um = [460, 460]
+density_pct = 50
+max_util_pct = 45
+
+[power]
+vdd = "vccd1"
+gnd = "vssd1"
+
+[signoff]
+setup_min_ns = 0.0
+hold_min_ns = 0.0
+max_util_pct = 70
+
+# G7 and the RTL lockstep bench (make targets): the reference is the Tiny
+# Tapeout top built with the same feature define, so it has the modes too;
+# TB_MODES makes the bench instantiate tiqora_macro_modes and, on the modes
+# program, check every result slot against sw/modes_model.py
+# (test/modes_expect.txt) and the illegal-instruction traps.
+[lockstep]
+defines = ["TIQORA_MODES", "TB_MODES"]
+rtl = ["src/accel/tp_simd.sv", "src/accel/tp_mac.sv"]
+programs = ["modes.hex", "xpulse.hex", "isa.hex", "wrap.hex"]
+# Netlist mutants on top of the framework's (glsim --mutants), each of which
+# must fail the bench: GPU mode's register bit read as 0 everywhere (every
+# MSET GPU leaves the core in CPU mode, every GPU instruction traps), and
+# one bit of the TPU accumulator read as 0 (TMAC, TRD and TRELU go wrong).
+# They name registers by the flattened names Yosys keeps for them.
+netlist_mutants = ["net-stuck:u_mac.u_soc.g_cpu.u_core.mode[0]", "net-stuck:u_mac.u_soc.g_cpu.u_core.u_mac.acc[5]"]
+# run them, and the clock-tree variant, on the routed netlist in harden too:
+# G7 passes only if every mutant is caught and the variant still passes
+harden_mutants = true
+
+# Place and route repairs slew against 0.70 ns instead of the PDK's 0.75 ns
+# (rule T11: tighter only; signoff still checks 0.75). With the PDK limit
+# the first run left one net over it at the slow corner: driver _07652_,
+# 0.7558 ns at two loads and its own pin, max_ss_100C_1v60 (targets run
+# 51105508202, 54/55; setup +1.451 ns, hold +0.177 ns, util 55.3%, G7 with
+# 4/4 netlist mutants caught). At 0.65 ns the first post-route design
+# repair ran 5 h 35 min without finishing (1,000 of 11,906 nets after the
+# first seconds, nothing more logged) and the job hit its time limit
+# (targets run 51111622083, cancelled).
+[pnr_limits]
+max_transition_ns = 0.70
+
+[librelane]
+GRT_ADJUSTMENT = 0.15
+CTS_SINK_CLUSTERING_SIZE = 10
+RUN_POST_GRT_DESIGN_REPAIR = 1
+RUN_POST_GRT_RESIZER_TIMING = 1
+PL_RESIZER_SETUP_SLACK_MARGIN = 1.0
+GRT_RESIZER_SETUP_SLACK_MARGIN = 0.5
+PL_RESIZER_HOLD_SLACK_MARGIN = 0.1
+RT_MAX_LAYER = "met4"
+PDN_MULTILAYER = 0
