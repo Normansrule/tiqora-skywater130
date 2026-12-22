@@ -27,9 +27,27 @@ clock_period_ns = 25.0
 io_delay_pct = 20
 
 [floorplan]
-die_um = [400, 400]
-density_pct = 50
+# The core fills the frame inside its power ring (die 3166.63 x 4766.63,
+# ring 36-78 um from each edge): 100 um margin, each pin opposite the frame
+# pin it is wired to, so the wrapper's wires are each about 100 um and the
+# long pad wires, with their repeaters, are inside the core. Standard-cell
+# rows only in 30 um bands every 400 um and in an 800 um logic box in the
+# middle (tapeout.py row_obstructions), so the core is not a sea of fill;
+# global placement may use only the box. Box and density are measured:
+# global routing overflowed inside a 440 um box (295, Tiqora targets run
+# 50762845085) and in a 450 um box at density 60 (22245, Serial exp-grt run
+# 50770524775); an 800 um box at density 30 (Tiqora Caravel and Openframe)
+# or 35 (Serial Caravel) had 0 (exp-grt runs 50782972550, 50782977241).
+# Detailed routing still met clumps at the box side facing most pins; at
+# density 20 with placement padding the Tiqora Openframe core had 43
+# violations after three iterations, against 585 at density 30 without
+# padding (exp-drt run 50887897092).
+die_um = [2966, 4566]
+density_pct = 20
 max_util_pct = 45
+row_bands_um = [400, 30]
+logic_box_um = [1083, 1883, 1883, 2683]
+pin_pitch_um = 2.7
 
 [signoff]
 setup_min_ns = 0.0
@@ -52,7 +70,7 @@ frame = "openframe"
 macro = "tiqora_macro"
 core = "tiqora_openframe_core"
 instance = "tiqora"
-location_um = [550, 1990]       # where the openframe example places its SoC (macro.cfg)
+location_um = [100, 100]        # 100 um from each die edge, inside the power ring
 clock = "pad 38"
 reset_n = ["resetb_l", "porb_l"]
 pins = [

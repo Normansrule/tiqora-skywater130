@@ -12,7 +12,12 @@ pdk = "sky130A"
 # sky130 buffers (TP_SKY130_DRIVE), the wire-capacitance calibration
 # (LAYERS_RC), the repair margins and the excluded cells. Without them the
 # slow corner fails max slew (targets round 2, 2026-11-20).
-inherit_tt = ["VERILOG_DEFINES", "LAYERS_RC", "GRT_DESIGN_REPAIR_MAX_SLEW_PCT", "GRT_DESIGN_REPAIR_MAX_CAP_PCT", "SYNTH_EXCLUDED_CELL_FILE", "PNR_EXCLUDED_CELL_FILE", "CTS_DISTANCE_BETWEEN_BUFFERS", "GRT_RESIZER_HOLD_SLACK_MARGIN"]
+# meta.substituting_steps: the second OpenROAD.RepairDesignPostGRT, after
+# ResizerTimingPostGRT, with which the Tiny Tapeout build closed slew at the
+# slow corners (the hold buffers that step inserts are weak drivers no other
+# repair sees). Without it this macro left 4 max-slew pins at max_ss_100C_1v60
+# (targets run 50621319678, 54/55).
+inherit_tt = ["VERILOG_DEFINES", "LAYERS_RC", "GRT_DESIGN_REPAIR_MAX_SLEW_PCT", "GRT_DESIGN_REPAIR_MAX_CAP_PCT", "SYNTH_EXCLUDED_CELL_FILE", "PNR_EXCLUDED_CELL_FILE", "CTS_DISTANCE_BETWEEN_BUFFERS", "GRT_RESIZER_HOLD_SLACK_MARGIN", "meta.substituting_steps"]
 
 [design]
 top = "tiqora_macro"

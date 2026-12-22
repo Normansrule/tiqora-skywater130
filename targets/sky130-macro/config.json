@@ -40,6 +40,13 @@
     "RUN_MAGIC_DRC": 1,
     "RUN_KLAYOUT_DRC": 1,
     "RUN_LVS": 1,
+    "meta": {
+        "version": 1,
+        "flow": "Classic",
+        "substituting_steps": {
+            "+OpenROAD.ResizerTimingPostGRT": "OpenROAD.RepairDesignPostGRT"
+        }
+    },
     "VERILOG_DEFINES": [
         "TP_SKY130_DRIVE"
     ],

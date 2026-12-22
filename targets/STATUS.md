@@ -9,11 +9,11 @@ they bound what place and route can reach, they do not predict it.
 
 | Target | Kind | PDK | Top | Clock | Die (µm) | Cell area (µm², pre-layout) | Pre-layout setup slack, slowest corner | Signoff (LibreLane) |
 |---|---|---|---|---|---|---|---|---|
-| `caravel-sky130` | carrier | sky130A | `tiqora_caravel_core` | 25.0 ns | 380 × 380 | 53,316 | +3.25 ns (nom_ss_100C_1v60) | FAIL: core 28/55, wrapper 24/52 (wrapper: 12 antenna nets, capacitance on 61 pad wires, slew, fanout; timing, DRC and LVS pass) — run 44651895910 |
-| `gf180-macro` | macro | gf180mcuD | `tiqora_macro` | 70.0 ns | 650 × 650 | 168,117 | +12.06 ns (nom_ss_125C_4v50), measured at 60 ns | FAIL at 70 ns: core 33/55 (slew at ss, capacitance 1-2, fanout 1; setup +2.74 ns max_ss, every corner passes timing; DRC, LVS clean) — run 44651895910 |
-| `ihp-macro` | macro | ihp-sg13g2 | `tiqora_macro` | 25.0 ns | 540 × 540 | 115,183 | — | not run |
-| `openframe-sky130` | carrier | sky130A | `tiqora_openframe_core` | 25.0 ns | 400 × 400 | 53,515 | +11.20 ns (nom_ss_100C_1v60) | FAIL: core 30/55 (slew, capacitance, fanout; setup +0.12 ns max_ss); wrapper stopped in detailed routing, 22 left-edge pad pins without an access point (DRT-1231) — run 44651895910 |
-| `sky130-macro` | macro | sky130A | `tiqora_macro` | 25.0 ns | 380 × 380 | 55,205 | — | FAIL: core 29/55 (slow-corner slew 2,103 pins, capacitance 16, fanout 1; setup +3.81 ns max_ss) — run 44651895910 |
+| `caravel-sky130` | carrier | sky130A | `tiqora_caravel_core` | 25.0 ns | 2840 × 3440 | 53,316 | +3.25 ns (nom_ss_100C_1v60) | PASS: core 55/55, G7 PASS, wrapper 52/52 (worst setup +2.834 ns max_ss, worst hold +0.165 ns min_ff; router, Magic and KLayout DRC, LVS, antenna 0) — run 50910745477 |
+| `gf180-macro` | macro | gf180mcuD | `tiqora_macro` | 70.0 ns | 650 × 650 | 168,117 | +12.06 ns (nom_ss_125C_4v50), measured at 60 ns | PASS: core 55/55, G7 PASS (setup +24.03 ns max_ss_125C_4v50, hold +0.078 ns max_ff_n40C_5v50, slew/cap/fanout 0 at every corner, util 64.6%) — run 50766247310 |
+| `ihp-macro` | macro | ihp-sg13g2 | `tiqora_macro` | 25.0 ns | 540 × 540 | 115,183 | — | PASS: core 25/25, G7 PASS (setup +11.47 ns nom_slow_1p08V_125C, hold +0.095 ns nom_fast_1p32V_m40C, slew/cap/fanout 0 at every corner, util 58.0%) — run 50766247310 |
+| `openframe-sky130` | carrier | sky130A | `tiqora_openframe_core` | 25.0 ns | 2966 × 4566 | 53,515 | +11.20 ns (nom_ss_100C_1v60) | PASS: core 55/55, G7 PASS, wrapper 52/52 (worst setup +2.017 ns core, +1.886 ns wrapper, max_ss; worst hold +0.156 ns min_ff; router, Magic and KLayout DRC, LVS, antenna 0) — run 50910745477 |
+| `sky130-macro` | macro | sky130A | `tiqora_macro` | 25.0 ns | 380 × 380 | 55,205 | — | PASS: core 55/55, G7 PASS (setup +4.63 ns max_ss_100C_1v60, hold +0.157 ns min_ff_n40C_1v95, slew/cap/fanout 0 at every corner, util 62.3%) — run 50766247310 |
 | `tt-sky130` | tinytapeout | sky130A | `tt_um_normansrule_tiqora` | 20.0 ns | 3x2 tiles | — | — | Tiny Tapeout gds workflow (.github/workflows/gds.yaml) |
 
 ## Where each number comes from
