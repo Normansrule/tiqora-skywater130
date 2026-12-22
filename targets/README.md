@@ -268,8 +268,9 @@ with the whole metrics file and the gate table.
   macro's 38.2% ratio, which placed at 62.3% (run 50766247310); it placed
   at 55.3% (run 51105508202). That run passed every gate and G7 but one:
   a single net at 0.7558 ns against the 0.75 ns slew limit at
-  max_ss_100C_1v60, so place and route now repairs against 0.65 ns
-  (`[pnr_limits]`; signoff keeps the PDK's 0.75 ns).
+  max_ss_100C_1v60, so place and route now repairs against 0.70 ns
+  (`[pnr_limits]`; signoff keeps the PDK's 0.75 ns). At 0.65 ns the first
+  post-route repair did not finish in 5.5 h (run 51111622083).
 - **gf180** changes nothing in the RTL: the core has no technology cells.
 - **IHP SG13G2** changes nothing in the RTL either. Its cell rows are
   3.78 um tall against sky130's 2.72, so the same logic is about twice the

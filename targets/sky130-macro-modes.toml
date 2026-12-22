@@ -61,14 +61,17 @@ netlist_mutants = ["net-stuck:u_mac.u_soc.g_cpu.u_core.mode[0]", "net-stuck:u_ma
 # G7 passes only if every mutant is caught and the variant still passes
 harden_mutants = true
 
-# Place and route repairs slew against 0.65 ns instead of the PDK's 0.75 ns
+# Place and route repairs slew against 0.70 ns instead of the PDK's 0.75 ns
 # (rule T11: tighter only; signoff still checks 0.75). With the PDK limit
 # the first run left one net over it at the slow corner: driver _07652_,
 # 0.7558 ns at two loads and its own pin, max_ss_100C_1v60 (targets run
 # 51105508202, 54/55; setup +1.451 ns, hold +0.177 ns, util 55.3%, G7 with
-# 4/4 netlist mutants caught).
+# 4/4 netlist mutants caught). At 0.65 ns the first post-route design
+# repair ran 5 h 35 min without finishing (1,000 of 11,906 nets after the
+# first seconds, nothing more logged) and the job hit its time limit
+# (targets run 51111622083, cancelled).
 [pnr_limits]
-max_transition_ns = 0.65
+max_transition_ns = 0.70
 
 [librelane]
 GRT_ADJUSTMENT = 0.15

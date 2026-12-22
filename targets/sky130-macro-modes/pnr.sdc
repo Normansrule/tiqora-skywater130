@@ -2,4 +2,4 @@
 # Place and route only. Signoff STA uses LibreLane's base.sdc with the
 # PDK limits (max_transition_ns 0.75, max_capacitance_pf 0.2).
 source $::env(SCRIPTS_DIR)/base.sdc
-set_max_transition 0.65 [current_design]
+set_max_transition 0.7 [current_design]
