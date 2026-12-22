@@ -9,6 +9,17 @@
 //   car  user_project_wrapper         caravel-sky130 (generated)
 //   opf  openframe_project_wrapper    openframe-sky130 (generated)
 //
+// With TB_MODES (targets/sky130-macro-modes.toml [lockstep], built with
+// TIQORA_MODES) the macro copy is tiqora_macro_modes and the reference has
+// the CPU / GPU / TPU modes too. On the modes program (modes.hex, from
+// sw/mkmodes.py: CPU -> GPU -> TPU -> CPU, every wrong-mode instruction)
+// the bench then also checks, after the run, every PSRAM result slot of the
+// macro copy against sw/modes_model.py (modes_expect.txt), including the
+// slots a trapped instruction must have left alone, the reference's trap
+// log against the expected trap PCs, and the macro's ILLEGAL pin rising the
+// clock after the first trap. Lockstep alone cannot see a fault both copies
+// share (the same RTL); the slots compare with an independent model.
+//
 // Each target's pins are read back through its own pin map (the pad numbers
 // below are the ones in targets/*.toml) and compared with the reference
 // every clock: outputs, output enables and the QSPI bus. One differing clock
@@ -25,6 +36,11 @@
 module tb_targets;
 
     localparam int TIMEOUT = 200000;
+`ifdef TB_MODES
+    localparam int FWORDS = 4096;      // modes.hex is about 1100 words
+`else
+    localparam int FWORDS = 512;
+`endif
 
     reg        clk = 1'b0, rst_n = 1'b0;
     reg  [7:0] ui  = 8'h00;
@@ -58,7 +74,7 @@ module tb_targets;
     tt_um_normansrule_tiqora ref_dut (
         .ui_in(ui), .uo_out(r_uo), .uio_in(r_uio_in), .uio_out(r_uio_out), .uio_oe(r_uio_oe),
         .ena(1'b1), .clk(clk), .rst_n(rst_n));
-    qspi_flash_model #(.DUMMY(4), .WORDS(512)) r_flash (
+    qspi_flash_model #(.DUMMY(4), .WORDS(FWORDS)) r_flash (
         .cs_n(r_uio_out[0]), .sck(r_uio_out[3]), .ctrl_sd(r_ctrl), .dev_sd(r_fsd));
     qspi_psram_model #(.DUMMY(6), .BYTES(4096)) r_psram (
         .cs_n(r_uio_out[6]), .sck(r_uio_out[3]), .ctrl_sd(r_ctrl), .dev_sd(r_psd));
@@ -68,11 +84,15 @@ module tb_targets;
     wire m_sck, m_csf, m_csa, m_csb, m_ctl_oe;
     wire [3:0] m_sd_out, m_sd_oe, m_fsd, m_psd;
     wire [3:0] m_bus = m_sd_oe[0] ? m_sd_out : (!m_csf ? m_fsd : (!m_csa ? m_psd : 4'hF));
+`ifdef TB_MODES
+    tiqora_macro_modes mac_dut (
+`else
     tiqora_macro mac_dut (
+`endif
         .clk(clk), .rst_n(rst_n), .gpio_in(ui), .gpio_out(m_uo),
         .qspi_sck(m_sck), .qspi_cs_flash_n(m_csf), .qspi_cs_rama_n(m_csa), .qspi_cs_ramb_n(m_csb),
         .qspi_ctl_oe(m_ctl_oe), .qspi_sd_in(m_bus), .qspi_sd_out(m_sd_out), .qspi_sd_oe(m_sd_oe));
-    qspi_flash_model #(.DUMMY(4), .WORDS(512)) m_flash (
+    qspi_flash_model #(.DUMMY(4), .WORDS(FWORDS)) m_flash (
         .cs_n(m_csf), .sck(m_sck), .ctrl_sd(m_sd_out), .dev_sd(m_fsd));
     qspi_psram_model #(.DUMMY(6), .BYTES(4096)) m_psram (
         .cs_n(m_csa), .sck(m_sck), .ctrl_sd(m_sd_out), .dev_sd(m_psd));
@@ -92,7 +112,7 @@ module tb_targets;
         .la_data_in(128'h0), .la_data_out(), .la_oenb({128{1'b1}}),
         .io_in(c_io_in), .io_out(c_io_out), .io_oeb(c_io_oeb), .analog_io(),
         .user_clock2(1'b0), .user_irq());
-    qspi_flash_model #(.DUMMY(4), .WORDS(512)) c_flash (
+    qspi_flash_model #(.DUMMY(4), .WORDS(FWORDS)) c_flash (
         .cs_n(c_io_out[24]), .sck(c_io_out[27]), .ctrl_sd(c_ctrl), .dev_sd(c_fsd));
     qspi_psram_model #(.DUMMY(6), .BYTES(4096)) c_psram (
         .cs_n(c_io_out[30]), .sck(c_io_out[27]), .ctrl_sd(c_ctrl), .dev_sd(c_psd));
@@ -124,7 +144,7 @@ module tb_targets;
         .gpio_holdover(), .gpio_analog_en(), .gpio_analog_sel(), .gpio_analog_pol(),
         .gpio_dm2(o_dm2), .gpio_dm1(o_dm1), .gpio_dm0(o_dm0), .analog_io(), .analog_noesd_io(),
         .gpio_loopback_one({44{1'b1}}), .gpio_loopback_zero(44'h0));
-    qspi_flash_model #(.DUMMY(4), .WORDS(512)) o_flash (
+    qspi_flash_model #(.DUMMY(4), .WORDS(FWORDS)) o_flash (
         .cs_n(o_out[39]), .sck(o_out[40]), .ctrl_sd(o_ctrl), .dev_sd(o_fsd));
     qspi_psram_model #(.DUMMY(6), .BYTES(4096)) o_psram (
         .cs_n(o_out[43]), .sck(o_out[40]), .ctrl_sd(o_ctrl), .dev_sd(o_psd));
@@ -196,6 +216,77 @@ module tb_targets;
     always @(posedge clk) if (rst_n && ($random(seed) % 23 == 0))
         ui <= {1'b0, $random(seed) & 3'h7, 1'b1, $random(seed) & 3'h7};
 
+`ifdef TB_MODES
+    // ---------------------------------------------------------------
+    // CPU / GPU / TPU modes: results against the independent model
+    // ---------------------------------------------------------------
+    localparam int MAX_EXP = 512;
+    // the reference's trap log (as tb_modes.sv): an instruction found
+    // illegal at the end of its first pass
+    wire [2:0]  r_st    = ref_dut.u_soc.g_cpu.u_core.state;
+    wire [2:0]  r_ph    = ref_dut.u_soc.g_cpu.u_core.phase;
+    wire        r_sec   = ref_dut.u_soc.g_cpu.u_core.second;
+    wire        r_legal = ref_dut.u_soc.g_cpu.u_core.legal;
+    wire [31:0] r_pc    = ref_dut.u_soc.g_cpu.u_core.dbg_pc;
+    reg  [31:0] trap_pc [0:MAX_EXP-1];
+    integer     n_trap = 0, first_trap_clk = -1, m_ill_rise_clk = -1;
+    reg         m_ill_q = 1'b0;
+    always @(posedge clk) begin
+        m_ill_q <= m_uo[6];
+        if (m_uo[6] === 1'b1 && m_ill_q !== 1'b1 && m_ill_rise_clk < 0 && clk_n > 3) m_ill_rise_clk <= clk_n;
+        if (rst_n && r_st == 3'd2 && r_ph == 3'd7 && !r_sec && !r_legal) begin
+            if (n_trap < MAX_EXP) trap_pc[n_trap] <= r_pc;
+            n_trap <= n_trap + 1;
+            if (first_trap_clk < 0) first_trap_clk <= clk_n;
+        end
+    end
+    function automatic [31:0] m_word(input integer s);
+        m_word = {m_psram.mem[s*4+3], m_psram.mem[s*4+2], m_psram.mem[s*4+1], m_psram.mem[s*4]};
+    endfunction
+    function automatic [31:0] r_word(input integer s);
+        r_word = {r_psram.mem[s*4+3], r_psram.mem[s*4+2], r_psram.mem[s*4+1], r_psram.mem[s*4]};
+    endfunction
+    task automatic modes_checks;
+        string     kind_s, lbl;
+        integer    fd, code, a_i, n_slot, n_exp, bad_m, bad_r, bad_t, j;
+        reg [31:0] b_v;
+        integer    e_slot [0:MAX_EXP-1];
+        reg [31:0] e_val  [0:MAX_EXP-1];
+        reg [31:0] t_pc   [0:MAX_EXP-1];
+        n_slot = 0; n_exp = 0; bad_m = 0; bad_r = 0; bad_t = 0;
+        fd = $fopen("modes_expect.txt", "r");
+        if (fd == 0) $fatal(1, "cannot open modes_expect.txt: run python3 ../sw/mkmodes.py");
+        code = 4;
+        while (code == 4) begin
+            code = $fscanf(fd, "%s %h %h %s\n", kind_s, a_i, b_v, lbl);
+            if (code == 4 && kind_s == "slot" && n_slot < MAX_EXP) begin
+                e_slot[n_slot] = a_i; e_val[n_slot] = b_v; n_slot = n_slot + 1;
+            end
+            if (code == 4 && kind_s == "trap" && n_exp < MAX_EXP) begin
+                t_pc[n_exp] = a_i; n_exp = n_exp + 1;
+            end
+        end
+        $fclose(fd);
+        for (j = 0; j < n_slot; j = j + 1) begin
+            if (m_word(e_slot[j]) !== e_val[j]) begin
+                bad_m = bad_m + 1;
+                if (bad_m <= 5) $display("  FAIL  macro slot %0d got %08x want %08x", e_slot[j], m_word(e_slot[j]), e_val[j]);
+            end
+            if (r_word(e_slot[j]) !== e_val[j]) bad_r = bad_r + 1;
+        end
+        for (j = 0; j < n_exp && j < n_trap; j = j + 1)
+            if (trap_pc[j] !== t_pc[j]) bad_t = bad_t + 1;
+        $display("  modes: %0d result slots, %0d expected traps; macro ILLEGAL rose at clock %0d, first trap at clock %0d",
+                 n_slot, n_exp, m_ill_rise_clk, first_trap_clk);
+        chk(n_slot > 100 && n_exp > 20, "modes_expect.txt is complete (over 100 slots, over 20 traps)");
+        chk(bad_m == 0, "every macro result slot equals sw/modes_model.py (GPU, TPU, mode reads, trapped rd kept)");
+        chk(bad_r == 0, "every reference result slot equals sw/modes_model.py");
+        chk(n_trap == n_exp && bad_t == 0, "the reference trapped at exactly the expected PCs, in order");
+        chk(first_trap_clk > 0 && m_ill_rise_clk == first_trap_clk + 1,
+            "the macro's ILLEGAL pin rose the clock after the first wrong-mode trap");
+    endtask
+`endif
+
     reg [8*64-1:0] prog;
     initial begin
         if (!$value$plusargs("PROG=%s", prog)) prog = "xpulse.hex";
@@ -233,6 +324,9 @@ module tb_targets;
         chk(sck_edges > 100, "the QSPI clock ran");
         chk(mism == 0, "every target matched the Tiny Tapeout top on every clock");
         chk(pad_rule_fail == 0, "pad rules held on every clock (inputs undriven, Openframe modes)");
+`ifdef TB_MODES
+        if (prog == "modes.hex") modes_checks();
+`endif
         if (errors == 0) $display("tb_targets: %0d checks PASSED", checks);
         else             $display("tb_targets: %0d of %0d checks FAILED", errors, checks);
         $finish;

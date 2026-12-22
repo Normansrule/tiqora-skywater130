@@ -16,17 +16,22 @@ the tool version that produced it.
 |---|---|---|---|
 | `tt-sky130` | Tiny Tapeout shuttle tile (the current submission) | `tt_um_normansrule_tiqora` | `.github/workflows/gds.yaml` |
 | `sky130-macro` | a hard macro for any sky130 chip: your own SoC, a multi-project die, another user area | `tiqora_macro` | `targets.yaml`, LibreLane |
+| `sky130-macro-modes` | the full sky130 chip with the CPU / GPU / TPU modes (`TIQORA_MODES`, docs/MODES.md): the same pins, plus the mode register, GPU byte SIMD and TPU MAC | `tiqora_macro_modes` | `targets.yaml`, LibreLane |
 | `caravel-sky130` | the Efabless Caravel user project area (the chipIgnite harness) | `user_project_wrapper` around `tiqora_caravel_core` | `targets.yaml`, two LibreLane stages |
 | `openframe-sky130` | the Efabless Openframe padframe: Tiqora is the whole chip, 44 GPIO, no management core | `openframe_project_wrapper` around `tiqora_openframe_core` | `targets.yaml`, two LibreLane stages |
 | `gf180-macro` | the same macro on GlobalFoundries gf180mcuD, 5 V cells | `tiqora_macro` | `targets.yaml`, LibreLane |
 | `ihp-macro` | the same macro on IHP SG13G2 (130 nm, 1.2 V cells), for IHP's open shuttles | `tiqora_macro` | `targets.yaml`, LibreLane |
 
 Every target builds the same core: the Tiny Tapeout source list in
-`info.yaml` minus the Tiny Tapeout top (rule T2). What a target adds is a
+`info.yaml` minus the Tiny Tapeout top (rule T2). `sky130-macro-modes` adds
+the two accelerator units (`src/accel/`) after it and synthesises with
+`TIQORA_MODES` on top of the inherited defines (`[design] defines`); the
+Tiny Tapeout tile never defines it (`syn/tile_identity.sh`). What a target adds is a
 top, a process design kit (PDK), a die, a clock and, for a frame, a pin map.
 
 ```
 src/targets/tiqora_macro.sv          plain-pin macro (hand-written, small)
+src/targets/tiqora_macro_modes.sv    the same with the modes; fails to build without TIQORA_MODES
 src/targets/tiqora_caravel_core.sv   generated: Caravel pad logic + the macro
 src/targets/user_project_wrapper.sv  generated: Caravel's fixed wrapper, wiring only
 src/targets/tiqora_openframe_core.sv generated: Openframe pad logic + the macro
@@ -47,7 +52,7 @@ syn/targets/                         the shared tool and PDK / frame facts
 
 ```bash
 python3 syn/targets/tapeout.py list          # the targets
-python3 syn/targets/tapeout.py check         # rules T1-T12 below
+python3 syn/targets/tapeout.py check         # rules T1-T13 below
 python3 syn/targets/tapeout.py generate      # after editing a targets/*.toml
 make -C test targets                         # check + lint + lockstep bench + all mutants
 
@@ -114,6 +119,13 @@ python3 syn/targets/tapeout.py glsim sky130-macro --pdk-root ~/pdk --netlist <ne
   the PDK's tracks in `pdks.toml` `io_pins`), sits on the same side as its
   frame pin and no further along the edge than the gap between core and
   die edge.
+- **T13** a target's `[lockstep]` table, which changes its bench and G7 for
+  a feature build: only known keys (`defines`, `rtl`, `programs`,
+  `netlist_mutants`, `harden_mutants`); every feature define the target
+  synthesises with (`[design] defines`) is also a bench define, so the
+  reference RTL has the feature too (a target with feature defines needs
+  the table); its extra RTL exists; each program is built by
+  `test/Makefile` `prog`; each netlist mutant is `net-stuck:NET[i]`.
 
 `make -C test targets` also runs `test/tb_targets.sv`: the plain macro, the
 generated Caravel top and the generated Openframe top run in lockstep with
@@ -122,9 +134,26 @@ timebase wrap), with random capture inputs, and every output pin and output
 enable is compared on every clock from reset on. It also checks pad rules:
 input pads never drive, an Openframe pad that drives is in a driving mode.
 
+With `TB_MODES` (the `sky130-macro-modes` `[lockstep]` defines) the bench
+builds the reference with `TIQORA_MODES` too, puts `tiqora_macro_modes` in
+the macro's place and, on `modes.hex` (`sw/mkmodes.py`, the program `make
+modes` runs: CPU -> GPU -> TPU -> CPU, every GPU and TPU instruction in
+every wrong mode, malformed switches, mode switches across a TRIG0
+deadline), also checks after the run: every PSRAM result slot of the macro
+copy and of the reference against `sw/modes_model.py`
+(`modes_expect.txt`), including the slots a trapped instruction must have
+left alone; the reference's trap log against the expected trap PCs, in
+order; and the macro's ILLEGAL pin rising the clock after the first
+wrong-mode trap. `make targets` runs it on the RTL macro
+(`targets-bench-modes`: modes.hex, then the three programs above).
+
 Each check has mutants (`tapeout.py mutants`, `tapeout.py rtl-mutants`):
-37 broken target descriptions, 490 broken or missing signoff metrics and 8
-broken RTL lines or pin maps, each of which must make the check fail.
+43 broken target descriptions, 600 broken or missing signoff metrics and 12
+broken RTL lines or pin maps, each of which must make the check fail. Four
+of the RTL mutants break the modes in RTL that the reference shares (a GPU
+saturating add, TMAC accumulation, a GPU instruction legal outside GPU
+mode, MSET's mode field), so only the modes bench's slot and trap checks
+can catch them; an RTL mutant may name its own `bench`.
 
 ## Signoff gates
 
@@ -139,7 +168,7 @@ fails its gate: an unreported number is not a passing one.
 | G4 | max slew, capacitance and fanout violations within the target's allowance at every corner |
 | G5 | no unmapped cells, synthesis check errors or power-grid violations |
 | G6 | placed utilisation under the target's cap |
-| G7 | the routed netlist (`final/nl`) runs `tb_targets.sv` in lockstep with the RTL Tiny Tapeout top, on the PDK's own cell models (Icarus Verilog) |
+| G7 | the routed netlist (`final/nl`) runs `tb_targets.sv` in lockstep with the RTL Tiny Tapeout top, on the PDK's own cell models (Icarus Verilog); for a `[lockstep]` target with that table's defines, RTL and programs (and mutants, with `harden_mutants`) |
 
 G7 has its own mutants: `glsim --mutants` turns every inverter in the
 netlist into a buffer, then ties the widest output port to 0; the bench
@@ -159,6 +188,15 @@ makes the `clock-tree` variant fail on the synthesised netlist. For an
 integrator the same fact reads: `rst_n` is a synchronous input, timed like
 every other pin (IO_DELAY_CONSTRAINT); drive it from a reset synchroniser,
 not straight from an asynchronous source.
+A target may add netlist mutants of its own (`[lockstep] netlist_mutants`,
+`net-stuck:NET[i]`: every cell input that reads that register bit reads 0
+instead) and ask `harden` to run all the netlist mutants and variants on
+the routed netlist as part of G7 (`harden_mutants`). `sky130-macro-modes`
+does both, with GPU mode's register bit (`u_core.mode[0]`: every MSET GPU
+leaves the core in CPU mode) and one TPU accumulator bit
+(`u_core.u_mac.acc[5]`); its G7 passes only if the bench passes on the
+routed netlist, fails on each of the four mutants and passes on the
+`clock-tree` variant.
 When G7 fails, `harden` (and `glsim --xtrace`) dumps the netlist instance
 until the first mismatch and walks the first X on an output pin back to its
 source: a flip-flop never loaded since time 0, a cell whose output went X
@@ -222,6 +260,12 @@ with the whole metrics file and the gate table.
   1.02) converges. The cells wired to one side's pins still gather at that
   side of the box, so the box is filled to 20% only and each cell is
   padded by two sites on either side in global placement.
+- **sky130-macro-modes** is `sky130-macro`'s recipe (the same inherited
+  Tiny Tapeout settings, the same `[librelane]` table, 25 ns) on a die sized
+  from its measured cell area: 78,293 µm² synthesised (Yosys 0.33,
+  sky130_fd_sc_hd tt liberty; 23,000 µm² more than the plain macro, the
+  TPU multiplier and GPU lanes) is 37.0% of 460 × 460 µm, the plain
+  macro's 38.2% ratio, which placed at 62.3% (run 50766247310).
 - **gf180** changes nothing in the RTL: the core has no technology cells.
 - **IHP SG13G2** changes nothing in the RTL either. Its cell rows are
   3.78 um tall against sky130's 2.72, so the same logic is about twice the
