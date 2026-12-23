@@ -12,6 +12,8 @@
 # usage:  bash syn/area_sky130.sh [path/to/sky130_fd_sc_hd__tt_025C_1v80.lib]
 #         MODES=1 bash syn/area_sky130.sh [...]   the full-chip / FPGA build with
 #                                                 the CPU / GPU / TPU modes
+#         PLUS=1 bash syn/area_sky130.sh [...]    with the watchdog and PWM
+#                                                 (TIQORA_PERIPH_PLUS, docs/PERIPH.md)
 #
 # With no argument it looks in the usual PDK locations.
 set -euo pipefail
@@ -66,6 +68,12 @@ if [ "${MODES:-0}" = 1 ]; then
 read_verilog -sv -DTIQORA_MODES src/accel/tp_simd.sv
 read_verilog -sv -DTIQORA_MODES src/accel/tp_mac.sv"
 fi
+if [ "${PLUS:-0}" = 1 ]; then
+    READS=$(printf '%s\n' "$READS" | sed 's/^read_verilog -sv /read_verilog -sv -DTIQORA_PERIPH_PLUS /')
+    READS="$READS
+read_verilog -sv -DTIQORA_PERIPH_PLUS src/periph/tp_wdog.sv
+read_verilog -sv -DTIQORA_PERIPH_PLUS src/periph/tp_pwm.sv"
+fi
 
 # yowasp runs sandboxed to the working directory, so stage the library here,
 # with the cells LibreLane may not use marked dont_use (see syn/dont_use.py).
@@ -84,7 +92,7 @@ tee -o syn/.area.txt stat -liberty syn/.lib.tmp
 YS
 
 echo "library: $LIB"
-echo "top:     $TOP${MODES:+ (MODES=$MODES)}"
+echo "top:     $TOP${MODES:+ (MODES=$MODES)}${PLUS:+ (PLUS=$PLUS)}"
 echo "yosys:   $YOSYS ($("$YOSYS" -V | grep -oP 'Yosys \S+'))"
 echo "running synthesis against the real cell library..."
 if ! "$YOSYS" -q -l syn/.area.log -s syn/.area.ys >/dev/null 2>&1; then

@@ -89,6 +89,9 @@ prove sync_capture  syn/formal/capture_props.svh +FILTW=2
 [ -f "$SRC/../core/tp_nregfile.sv" ] && prove tp_nregfile syn/formal/regfile_props.svh
 [ -f "$SRC/../periph/tp_uart.sv" ] && prove tp_uart syn/formal/uart_props.svh
 [ -f "$SRC/../periph/tp_uart.sv" ] && prove tp_uart syn/formal/uart_props.svh -DF_TX_ONLY
+# watchdog and PWM (built with TIQORA_PERIPH_PLUS: the general builds, not the tile)
+[ -f "$SRC/../periph/tp_wdog.sv" ] && prove tp_wdog syn/formal/wdog_props.svh -DTIQORA_PERIPH_PLUS
+[ -f "$SRC/../periph/tp_pwm.sv" ] && prove tp_pwm syn/formal/pwm_props.svh -DTIQORA_PERIPH_PLUS
 [ -f "$SRC/../bus/qspi_ctrl.sv" ] && prove_sat qspi_ctrl syn/formal/qspi_props.svh
 [ -f "$SRC/../core/tp_ncore.sv" ] && prove_sat tp_ncore syn/formal/wait_props.svh @core/tp_nregfile.sv
 # CPU/GPU/TPU modes (built with TIQORA_MODES: FPGA and full sky130, not the tile)
@@ -107,22 +110,28 @@ prove sync_capture  syn/formal/capture_props.svh +FILTW=2
 # clocks with rst_n low and every flip-flop free at the start, so the values in
 # syn/formal/reset_pins.txt hold whatever the chip was doing (a repository
 # adds that file once its pins' reset values are pinned down).
-prove_reset() {
+prove_reset() {   # prove_reset [define extra.sv ...]: the build with that define, if any
     top=$(sed -n 's#^read_verilog -sv src/\(tt_um_[a-z0-9_]*\)\.sv$#\1#p' syn/synth_check.ys)
     files=$(sed -n 's#^read_verilog -sv src/##p' syn/synth_check.ys | sed "s#^#$SRC/../#" | tr '\n' ' ')
+    def=${1:-}; [ $# -gt 0 ] && shift
+    for x in "$@"; do files="$SRC/../$x $files"; done
+    tag="reset_pins${def:+ $def}"
     pins=$(grep -v '^#' syn/formal/reset_pins.txt | awk 'NF { printf "-prove %s %s ", $1, $2 }')
-    yosys -q -l "$OUT/reset.log" -p "read_verilog -sv $files; prep -top $top; flatten; memory_map; opt -fast; async2sync; dffunmap; sat -seq 2 -set-at 1 rst_n 0 -set-at 2 rst_n 0 $pins-prove-skip 1 -verify" >/dev/null 2>&1 || true
+    yosys -q -l "$OUT/reset.log" -p "read_verilog -sv $def $files; prep -top $top; flatten; memory_map; opt -fast; async2sync; dffunmap; sat -seq 2 -set-at 1 rst_n 0 -set-at 2 rst_n 0 $pins-prove-skip 1 -verify" >/dev/null 2>&1 || true
     if grep -q 'no model found: SUCCESS' "$OUT/reset.log"; then
-        echo "  ok    reset_pins: proven (SAT, two clocks of reset from any state of $top)"
+        echo "  ok    $tag: proven (SAT, two clocks of reset from any state of $top)"
         n=$((n + 1))
     elif grep -q 'model found: FAIL' "$OUT/reset.log"; then
         grep -A30 'Time Signal' "$OUT/reset.log" | grep -E 'uo_out|uio_out|uio_oe' | head -6
-        echo "FAIL  reset_pins: counterexample, a pin misses its reset value from some state"; exit 1
+        echo "FAIL  $tag: counterexample, a pin misses its reset value from some state"; exit 1
     else
-        tail -5 "$OUT/reset.log"; echo "FAIL  reset_pins: Yosys"; exit 1
+        tail -5 "$OUT/reset.log"; echo "FAIL  $tag: Yosys"; exit 1
     fi
 }
 [ -f syn/formal/reset_pins.txt ] && { [ -z "${FORMAL_ONLY:-}" ] || [ "$FORMAL_ONLY" = reset_pins ]; } && prove_reset
+# the same pins with the watchdog and PWM built in: the power-up pin states do not move
+[ -f syn/formal/reset_pins.txt ] && [ -f "$SRC/../periph/tp_wdog.sv" ] && { [ -z "${FORMAL_ONLY:-}" ] || [ "$FORMAL_ONLY" = reset_pins ]; } \
+    && prove_reset -DTIQORA_PERIPH_PLUS periph/tp_wdog.sv periph/tp_pwm.sv
 [ "$n" -gt 0 ] || { echo "FAIL  no proof matched FORMAL_ONLY=${FORMAL_ONLY:-}"; exit 1; }
 echo "$n checks, 0 failures"
 echo "FORMAL PROOFS PASSED"

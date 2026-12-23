@@ -1,4 +1,4 @@
-"""mutants.py — break the shared timing unit (and Tiqora's register file, UART, QSPI bus, wait state machine, accelerators and output-pin reset, and Tiqora-Serial's host port) on purpose and check that
+"""mutants.py — break the shared timing unit (and Tiqora's register file, UART, QSPI bus, wait state machine, accelerators, watchdog, PWM and output-pin reset, and Tiqora-Serial's host port) on purpose and check that
 syn/formal/run.sh fails on every one (the proofs are not vacuous).
 Usage, from the repository root: python3 syn/formal/mutants.py
 (MUTANT_K=<text> runs only the mutants whose name contains it)."""
@@ -49,6 +49,16 @@ muts = [
  ("modes: TMAC multiplies unsigned bytes", "../accel/tp_mac.sv", "32'($signed(a[8*i +: 8]) * $signed(b[8*i +: 8]))", "32'(a[8*i +: 8] * b[8*i +: 8])"),
  ("modes: TRELU zeroes positive sums", "../accel/tp_mac.sv", "(op == tp_pkg::UF3_RELU && acc[31])", "(op == tp_pkg::UF3_RELU && !acc[31])"),
  ("modes: TCLR leaves the accumulator", "../accel/tp_mac.sv", "tp_pkg::UF3_CLR: acc <= 32'd0;", "tp_pkg::UF3_CLR: acc <= acc;"),
+ ("watchdog: a store of 0 turns it off", "../periph/tp_wdog.sv", "if (wdata[0]) en <= 1'b1;", "en <= wdata[0];"),
+ ("watchdog: the timeout changes while it runs", "../periph/tp_wdog.sv", "if (!en) to <= wdata[7:4];", "to <= wdata[7:4];"),
+ ("watchdog: expires one clock late", "../periph/tp_wdog.sv", "assign expire   = en && cnt[TOBASE + {28'd0, to}];", "assign expire   = en && cnt[TOBASE + {28'd0, to}] && cnt[0];"),
+ ("watchdog: a wrong key is ignored", "../periph/tp_wdog.sv", "assign bad_kick = en && kick_we && (wdata != KEY);", "assign bad_kick = 1'b0;"),
+ ("watchdog: the chip reset is held one clock short", "../periph/tp_wdog.sv", "bite_cnt <= BITE;", "bite_cnt <= BITE - 4'd1;"),
+ ("watchdog: a kick while off still counts", "../periph/tp_wdog.sv", "if (!en || (kick_we && wdata == KEY)) cnt <= '0;", "if (kick_we && wdata == KEY) cnt <= '0;"),
+ ("PWM: a new duty applies mid-period", "../periph/tp_pwm.sv", "out[i] <= (cnt < duty_a);", "out[i] <= (cnt < duty_s);"),
+ ("PWM: a write restarts the period", "../periph/tp_pwm.sv", "if (cnt == top_a) begin", "if (cnt == top_a || ch_we[i]) begin"),
+ ("PWM: channel 1 wins a shared pin", "../periph/tp_pwm.sv", "for (int i = NCH - 1; i >= 0; i--)", "for (int i = 0; i < NCH; i++)"),
+ ("PWM: the output is high one count too long", "../periph/tp_pwm.sv", "out[i] <= (cnt < duty_a);", "out[i] <= (cnt <= duty_a);"),
  ("host: write data assembled most significant byte first", "../uart/tp_host_uart.sv", "payload <= {rx_data, payload[31:8]};", "payload <= {payload[23:0], rx_data};"),
  ("host: reply sent most significant byte first", "../uart/tp_host_uart.sv", "payload <= {8'd0, payload[31:8]};", "payload <= {payload[23:0], 8'd0};"),
  ("host: ping answers NAK", "../uart/tp_host_uart.sv", "payload <= {16'd0, VERSION, RSP_MAGIC};", "payload <= {16'd0, VERSION, RSP_NAK};"),
