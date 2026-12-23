@@ -36,8 +36,9 @@
   "//": "Tiqora: with this list the flow's synthesis measures 48,763 um^2 instead of 59,797 um^2 and global placement at 2x2 uses 76.6% of the free core instead of 97.7% (LibreLane 3.0.14, measured locally 2026-10-25).",
   "SYNTH_EXCLUDED_CELL_FILE": "dir::synth_exclude.cells",
 
-  "//": "CELL_LEFS - the cell LEFs in a fixed order. The PDK's own value is a Tcl glob, which lists the two files (sky130_ef_sc_hd.lef, 8 cells; sky130_fd_sc_hd.lef, 437 cells) in the order the runner's fresh PDK download happens to have them, and the order changes the layout: detailed placement mirrors one cell more or less and everything after it differs. ef first gave 7/7 three times with identical numbers (setup +1.146 ns, hold +0.085 ns, 10139 cells; runs 50945638394 attempts 1 and 2, 51191264503 attempt 3); fd first gave 6/7, 12 slew violators at max_ss (run 51191264503 attempt 2). This pins the ef-first order.",
-  "CELL_LEFS": ["pdk_dir::libs.ref/sky130_fd_sc_hd/lef/sky130_ef_sc_hd.lef", "pdk_dir::libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"],
+  "//": "PNR_SDC_FILE / SIGNOFF_SDC_FILE - place and route repairs slew against 0.70 ns (src/pnr.sdc); signoff still checks LibreLane's base.sdc with the PDK's 0.75 ns (src/signoff.sdc; without it signoff would read the place-and-route SDC). With 0.75 the routed layout came out one of two ways run to run on identical inputs: worst slew 0.731 ns at max_ss (19 ps margin, hold1259/A fed by register-file flip-flop _9750_; runs 51399426008, 51399530092, 51399545906, 51399646330) or 12 pins over, worst 0.961 ns (hold1365/A fed by _9734_, u_rf.r[5][11]; run 51191264503 attempt 2). sky130-macro-modes uses the same 0.70 ns target.",
+  "PNR_SDC_FILE": "dir::pnr.sdc",
+  "SIGNOFF_SDC_FILE": "dir::signoff.sdc",
 
   "//": "PNR_EXCLUDED_CELL_FILE - cells placement, CTS and the resizer may not use: the PDK's drc_exclude.cells plus the clkdlybuf4s* delay cells, which the resizer otherwise uses as ordinary buffers (see the file).",
   "PNR_EXCLUDED_CELL_FILE": "dir::pnr_exclude.cells",
