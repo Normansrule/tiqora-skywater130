@@ -36,9 +36,6 @@
   "//": "Tiqora: with this list the flow's synthesis measures 48,763 um^2 instead of 59,797 um^2 and global placement at 2x2 uses 76.6% of the free core instead of 97.7% (LibreLane 3.0.14, measured locally 2026-10-25).",
   "SYNTH_EXCLUDED_CELL_FILE": "dir::synth_exclude.cells",
 
-  "//": "CELL_LEFS - the cell LEFs in a fixed order. The PDK's own value is a Tcl glob, which lists the two files (sky130_ef_sc_hd.lef, 8 cells; sky130_fd_sc_hd.lef, 437 cells) in the order the runner's fresh PDK download happens to have them, and the order changes the layout: detailed placement mirrors one cell more or less and everything after it differs. ef first gave 7/7 three times with identical numbers (setup +1.146 ns, hold +0.085 ns, 10139 cells; runs 50945638394 attempts 1 and 2, 51191264503 attempt 3); fd first gave 6/7, 12 slew violators at max_ss (run 51191264503 attempt 2). This pins the ef-first order.",
-  "CELL_LEFS": ["pdk_dir::libs.ref/sky130_fd_sc_hd/lef/sky130_ef_sc_hd.lef", "pdk_dir::libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef"],
-
   "//": "PNR_EXCLUDED_CELL_FILE - cells placement, CTS and the resizer may not use: the PDK's drc_exclude.cells plus the clkdlybuf4s* delay cells, which the resizer otherwise uses as ordinary buffers (see the file).",
   "PNR_EXCLUDED_CELL_FILE": "dir::pnr_exclude.cells",
 
@@ -75,7 +72,7 @@
   "DESIGN_REPAIR_BUFFER_INPUT_PORTS": 0,
   "//": "Wire capacitance x2.2 over the tech-LEF values (res unchanged), for placement and routing estimates only; signoff STA reads the extracted SPEF. The tech LEF has no sidewall coupling, so the resizer sized drivers for about half the load extraction found: 3,045 slow-corner slew violations (run 44049238333). x1.8: 39, x2.2: 17, x2.6: 24 (runs 44044781307, 44055648178, 44069913686); with the tp_drive register-file drivers: 0 (run 44089517415). Post-route repair margins 30% (55% made that step run without end with this setting).",
   "LAYERS_RC": {"*": {"li1": {"res": 0.07176471, "cap": 0.0001928998}, "met1": {"res": 0.0008928571, "cap": 0.0001864346}, "met2": {"res": 0.0008928571, "cap": 0.0001713578}, "met3": {"res": 0.0001566667, "cap": 0.0001885177}, "met4": {"res": 0.0001566667, "cap": 0.0001669285}, "met5": {"res": 1.78125e-05, "cap": 0.000193193}}},
-  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 30,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 40,
   "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 30,
   "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
 

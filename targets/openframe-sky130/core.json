@@ -72,7 +72,7 @@
             }
         }
     },
-    "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 30,
+    "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 40,
     "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 30,
     "SYNTH_EXCLUDED_CELL_FILE": "dir::../../src/synth_exclude.cells",
     "PNR_EXCLUDED_CELL_FILE": "dir::../../src/pnr_exclude.cells",
