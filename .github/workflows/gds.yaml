@@ -103,6 +103,15 @@ jobs:
         run: |
           for c in max_ss_100C_1v60 nom_ss_100C_1v60; do python3 syn/slew_trace.py runs/wokwi $c; done
 
+      # G4 lists only pins over 0.75 ns, so a pass says nothing about how close the
+      # layout came. Rerun the final view in the flow's own container and print the
+      # worst slew per corner. Informational only.
+      - name: Slew margin per corner
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: python3 syn/slew_margin.py runs/wokwi | tee -a "$GITHUB_STEP_SUMMARY"
+
   precheck:
     needs: gds
     runs-on: ubuntu-24.04
