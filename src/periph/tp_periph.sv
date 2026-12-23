@@ -14,6 +14,18 @@
 //   0x1C    GPIO_CLR    W       GPIO_OUT &= ~value
 //   0x20    GPIO_XOR    W       GPIO_OUT ^=  value
 //
+// With TIQORA_PERIPH_PLUS defined (the general builds; never the Tiny
+// Tapeout tile, whose netlist syn/tile_identity.sh keeps byte-identical):
+//
+//   0x24    WDOG_CTRL   RW      watchdog: EN, FIRED, TO      (tp_wdog.sv)
+//   0x28    WDOG_KICK   W       0xA5 restarts the timeout    (tp_wdog.sv)
+//   0x2C    PWM_CTRL    RW      enables, prescaler, pins     (tp_pwm.sv)
+//   0x30    PWM0        RW      {DUTY, TOP} of channel 0     (tp_pwm.sv)
+//   0x34    PWM1        RW      {DUTY, TOP} of channel 1     (tp_pwm.sv)
+//
+// Without it those offsets read 0 and ignore writes, as 0x38 and 0x3C
+// always do. docs/PERIPH.md has the contract and the measured cost.
+//
 // SET/CLR/XOR are the RP2040's trick: changing one pin is a single store,
 // with no read-modify-write and no race against other code touching other
 // pins. They cost a few gates.
@@ -40,6 +52,12 @@ module tp_periph #(
     output logic [7:0]        gpio_out,
     output logic [7:0]        gpio_sel,
     output logic              uart_tx,
+`ifdef TIQORA_PERIPH_PLUS
+    input  wire  logic        rst_ext,    // the external reset alone (the watchdog's)
+    output logic              wdog_bite,  // tp_soc ORs it into every other reset
+    output logic [7:0]        pwm_mask,   // pins whose function is a PWM channel
+    output logic [7:0]        pwm_val,
+`endif
     input  wire  logic        uart_rx     // already synchronized
 );
     localparam logic [3:0] R_OUT  = 4'd0;
@@ -51,6 +69,13 @@ module tp_periph #(
     localparam logic [3:0] R_SET  = 4'd6;
     localparam logic [3:0] R_CLR  = 4'd7;
     localparam logic [3:0] R_XOR  = 4'd8;
+`ifdef TIQORA_PERIPH_PLUS
+    localparam logic [3:0] R_WCTL = 4'd9;
+    localparam logic [3:0] R_KICK = 4'd10;
+    localparam logic [3:0] R_PCTL = 4'd11;
+    localparam logic [3:0] R_PWM0 = 4'd12;
+    localparam logic [3:0] R_PWM1 = 4'd13;
+`endif
 
     logic        wr, rd;
     assign wr = req &&  we;
@@ -93,6 +118,34 @@ module tp_periph #(
         .rx_overrun(rx_overrun)
     );
 
+`ifdef TIQORA_PERIPH_PLUS
+    logic [31:0]      wdog_rdata;
+    logic [15:0]      pwm_ctrl;
+    logic [63:0]      pwm_ch;
+
+    tp_wdog u_wdog (
+        .clk       (clk),
+        .rst       (rst_ext),
+        .ctrl_we   (wr && addr == R_WCTL),
+        .kick_we   (wr && addr == R_KICK),
+        .wdata     (wdata[7:0]),
+        .ctrl_rdata(wdog_rdata),
+        .bite      (wdog_bite)
+    );
+
+    tp_pwm u_pwm (
+        .clk     (clk),
+        .rst     (rst),
+        .ctrl_we (wr && addr == R_PCTL),
+        .ch_we   ({wr && addr == R_PWM1, wr && addr == R_PWM0}),
+        .wdata   (wdata),
+        .ctrl_q  (pwm_ctrl),
+        .ch_q    (pwm_ch),
+        .pin_mask(pwm_mask),
+        .pin_val (pwm_val)
+    );
+`endif
+
     always_comb begin
         unique case (addr)
             R_OUT:   rdata = {24'd0, gpio_out};
@@ -101,6 +154,12 @@ module tp_periph #(
             R_DATA:  rdata = {24'd0, rx_data};
             R_STAT:  rdata = {29'd0, rx_overrun, rx_valid, tx_busy};
             R_DIV:   rdata = {20'd0, div};
+`ifdef TIQORA_PERIPH_PLUS
+            R_WCTL:  rdata = wdog_rdata;
+            R_PCTL:  rdata = {16'd0, pwm_ctrl};
+            R_PWM0:  rdata = pwm_ch[31:0];
+            R_PWM1:  rdata = pwm_ch[63:32];
+`endif
             default: rdata = 32'd0;
         endcase
     end

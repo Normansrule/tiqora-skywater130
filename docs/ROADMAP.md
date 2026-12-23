@@ -1,0 +1,56 @@
+# Roadmap: what to build next
+
+A ranked list of features for Tiqora (this repository) and Tiqora-Serial
+(Normansrule/tinytapeout-tiqora, the 1x2 tile driven over its universal asynchronous receiver-transmitter
+(UART), with no
+processor), each with what a user gains and what it costs in silicon. Every
+number is labelled: **measured** (with the version and the command that gives
+it) or **estimate** (with what it is estimated from).
+
+Costs come from `python3 syn/roadmap/roadmap_area.py LIB SERIAL_TREE`, which
+synthesises small prototypes onto sky130_fd_sc_hd with the same flow as
+`syn/area_sky130.sh` (Yosys 0.33, the tt_025C_1v80 library, the cells the flow
+excludes marked dont_use). Measured on v32-periph (2026-12-23) and on
+Tiqora-Serial v31-modes 38a8f3f, whose `src/sync` is byte-identical to this
+repository's. The prototypes are cost models only: none is simulated or
+built into the chip. Cell area is before place and route.
+
+The starting points (measured, same command): the Tiqora tile is
+52,414 µm² of cells, 45.6% of its 3x2 tile, and places at 72% core
+utilisation (README, GitHub run 50600021640); Tiqora-Serial is 21,718 µm²
+and signs off at 84.6% utilisation on its 1x2 tile, after its LATE flag was
+already left out because the tile did not route with it.
+
+## Just done: watchdog and PWM
+
+The watchdog and the two pulse-width modulation (PWM) channels of
+[PERIPH.md](PERIPH.md) cost 1,688 µm² and 7,589 µm² alone, +9,662 µm² (+18.4%)
+on the Tiny Tapeout top (measured, v32-periph, `bash syn/periph_area.sh`).
+They are in the general builds behind `TIQORA_PERIPH_PLUS`, not in the tile.
+
+## Ranked
+
+| Rank | Feature | Exists? | User gain | Cost on Tiqora | Cost on Tiqora-Serial | Recommendation |
+|---|---|---|---|---|---|---|
+| 1 | **Capture glitch filter on** (`FILTW` = 2: an edge counts after 3 equal samples) | yes: the `FILTW` parameter of `sync_capture.sv` in the register-transfer level (RTL) source, proved by `syn/formal/run.sh` at `FILTW` = 2; both tiles build with 0 | rejects pulses shorter than 3 clocks (60 ns at 50 MHz) on all eight capture inputs: contact bounce edges, ringing on long encoder or sensor lines. Latency grows by 2 clocks and stays constant, so timestamps keep zero jitter | +987 µm² (+1.9%), measured | +985 µm² (+4.5%), measured | Tiqora general builds: turn it on (a parameter, no new RTL; needs re-hardening). Tiqora tile: only at the next re-harden. Serial: no, not at 84.6% |
+| 2 | **Harden the watchdog and PWM** in a general sky130 macro (a target like `sky130-macro-modes` with `TIQORA_PERIPH_PLUS`) | no target yet | the two peripherals on silicon that can hold them | none beyond the 9,662 µm² above; with the modes the top is 80,151 µm² against 70,902 µm² (+13%), measured (`MODES=1 PLUS=1 bash syn/area_sky130.sh`); the 460 x 460 µm modes macro signed off at 56.3% utilisation, so about 64% with them, under its 70% cap (estimate, scaling by cell area) | n/a | do next: new wrapper, lockstep bench program and a targets run (1 to 6 hours on GitHub, estimate from the modes macro's runs) |
+| 3 | **Hardware SPI (serial peripheral interface) master** | no: `sw/tp_spi.h` bit-bangs the general-purpose input/output (GPIO) pins at about 100 kHz (its own documented figure) | about 6 MHz at a clock divider of 4 (estimate: 50 MHz / 2 / 4), so Secure Digital (SD) cards, displays and fast ADCs (analogue-to-digital converters) become usable. Pins: SCK (serial clock) and MOSI (master out, slave in) through the same function routing as PWM on `uo_out`, MISO (master in, slave out) on a `ui_in` pin; the quad SPI (QSPI) memory Pmod keeps `uio` | 1,599 µm² block, measured (`spi_proto`), plus its decode and pin routing (a few hundred µm², estimate) | n/a: no processor to drive it | general builds, behind its own define |
+| 4 | **Periodic auto-rearming deadlines** (a channel re-arms itself `period` ticks after it fires) | no: a deadline disarms on firing; `tp_pulse_train()` re-arms in software | Tiqora: pulse trains with no processor time and no minimum period set by software. Serial (no processor): its biggest gain, periodic triggers with no host traffic per pulse, where today every deadline is a separate arm command from the host | 32-bit period +4,026 µm² (+7.7%); 16-bit +2,577 µm² (+4.9%), measured | 32-bit +4,188 µm² (+19.3%); 16-bit +2,827 µm² (+13.0%), measured | the shared `src/sync` must change in both repositories at once. Serial cannot take it on 1x2; worth it for a Serial on 2x2, or for both general builds |
+| 5 | **UART receive FIFO** (4 bytes, first in, first out) | no: one byte, with overrun | a host can send a short command while the processor sleeps in `TWAIT` (the wait-for-deadline instruction); today a second byte before the first is read is an overrun | 1,600 µm² block, measured (`fifo_proto`), plus about 300 µm² of read-side changes (estimate) | n/a: Serial's UART is its host port, not a processor peripheral | general builds; low priority, since the bootloader and `tp_apps.h` poll fast enough at 115,200 baud |
+| 6 | **8-bit PWM for the tile** | no | one PWM pair on the Tiny Tapeout tile | 4,325 µm² block, measured (`pwm8_proto`): +8.3% on the tile, estimate that it overfills the 72% placement | n/a | no |
+| 7 | **More capture channels** | no: eight, one per `ui_in` pin | more timestamped inputs | Tiny Tapeout: no free input pins (`uio` is the QSPI Pmod). Any build: the event word has a 3-bit channel field (bits 30:28), so a ninth channel needs a new event format and breaks the `tp_*` API | same pins, same format | no |
+| 8 | **Interrupts** | no, by design (`tp_ncore.sv`: "Not implemented, by design: interrupts") | lower average response to an event while the processor computes | a trap entry, saved program counter (PC), enable and pending bits and a vector in the nibble-serial core: 2,000 to 4,000 µm², estimate from the core's per-bit register cost; plus re-running the instruction-set (ISA), architecture and formal suites | n/a | no: an interrupt makes every instruction's timing depend on when it arrives, which is what Tiqora exists to avoid. `TWAIT` and the event wait already resume 10 to 17 clocks after a deadline (`make latency`, measured, README) and the timing unit acts on pins with no software in the path |
+
+## Notes on the ranking
+
+- Rank is user gain per µm² on the build that can hold it, then risk. The
+  filter is first because it is already-proved RTL behind a parameter.
+- **Tiqora-Serial is full.** At 84.6% on 1x2 nothing above fits without a
+  larger tile. Its best move is a 2x2 tile (75,603 µm² against the 1x2's 36,347 µm²,
+  from `syn/area_sky130.sh`'s tile table), which would take the filter and
+  periodic deadlines together (+985 and +2,827 µm², measured) with room for
+  the LATE flag again.
+- Anything in `src/sync` (rank 4) must stay byte-identical across both
+  repositories (`make shared`), so it lands in both at once, with the
+  reference model (`test/sync_model.py`) and the formal properties updated
+  together.

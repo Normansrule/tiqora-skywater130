@@ -16,6 +16,13 @@
 // plain GPIO, selected per pin by GPIO_SEL. At reset every pin shows its
 // function, so a freshly powered chip is observable with no software:
 //
+// With TIQORA_PERIPH_PLUS defined (general builds only, docs/PERIPH.md) a
+// watchdog and two PWM channels join the peripherals. The watchdog's bite
+// resets everything here except the two pin straps: BOOT and the read
+// latency keep what they latched at the last external reset, because by
+// then those pins are the application's inputs. A PWM channel can take the
+// place of any pin's built-in function; at reset none does.
+//
 //   pin  function                     pin  function
 //   0    TRIG0 compare output         4    UART TX
 //   1    TRIG1 compare output         5    HALT (ECALL/EBREAK reached)
@@ -76,12 +83,32 @@ module tp_soc
     logic [31:0] rom_data;
     logic        evt_pending, ovf;
 
+    // RST_CORE resets everything but the pin straps; BOOT_PIN is what the
+    // core samples for the boot source. Without the watchdog they are the
+    // external reset and ui[7] themselves. (Macros rather than wires: a wire
+    // alias, even one Yosys removes, moves ABC's output, and the tile's
+    // netlist must stay byte-identical; syn/tile_identity.sh.)
+`ifdef TIQORA_PERIPH_PLUS
+    logic        wdog_bite, boot_q, rst_core, boot;
+    logic [7:0]  pwm_mask, pwm_val;
+    assign rst_core = rst || wdog_bite;
+    always_ff @(posedge clk) begin
+        if (rst) boot_q <= ui[7];
+    end
+    assign boot = rst ? ui[7] : boot_q;
+`define TP_RST_CORE rst_core
+`define TP_BOOT_PIN boot
+`else
+`define TP_RST_CORE rst
+`define TP_BOOT_PIN ui[7]
+`endif
+
     // Named block kept so testbench paths (u_soc.g_cpu.u_core) survive.
     generate if (1) begin : g_cpu
         tp_ncore #(.RESET_PC(RESET_PC)) u_core (
             .clk        (clk),
-            .rst        (rst),
-            .boot       (ui[7]),
+            .rst        (`TP_RST_CORE),
+            .boot       (`TP_BOOT_PIN),
             .imem_req   (imem_req),
             .imem_addr  (imem_addr),
             .imem_ready (imem_ready),
@@ -109,7 +136,7 @@ module tp_soc
 
     tp_bus u_bus (
         .clk        (clk),
-        .rst        (rst),
+        .rst        (`TP_RST_CORE),
         .imem_req   (imem_req),
         .imem_addr  (imem_addr),
         .imem_ready (imem_ready),
@@ -154,7 +181,7 @@ module tp_soc
 
     qspi_ctrl u_qspi (
         .clk       (clk),
-        .rst       (rst),
+        .rst       (`TP_RST_CORE),
         .rd_latency(rd_latency),
         .req       (q_req),
         .addr      (q_addr),
@@ -178,7 +205,7 @@ module tp_soc
     // a transaction that is already on the wire.
     logic ramb;
     always_ff @(posedge clk) begin
-        if (rst)           ramb <= 1'b0;
+        if (`TP_RST_CORE)      ramb <= 1'b0;
         else if (cs_ram_n) ramb <= q_addr[23];
     end
     // During the QSPI wake-up sequence both RAMs are selected together, so
@@ -204,7 +231,7 @@ module tp_soc
         .FRACW(FRACW), .FILTW(FILTW)
     ) u_sync (
         .clk        (clk),
-        .rst        (rst),
+        .rst        (`TP_RST_CORE),
         .cap_pin    (ui[NCH-1:0]),
         .trig_pin   (trig),
         .evt_pending(evt_pending),
@@ -234,7 +261,7 @@ module tp_soc
     logic       uart_tx;
     tp_periph u_periph (
         .clk     (clk),
-        .rst     (rst),
+        .rst     (`TP_RST_CORE),
         .req     (p_req),
         .addr    (p_addr),
         .we      (p_we),
@@ -244,13 +271,26 @@ module tp_soc
         .gpio_out(gpio_out),
         .gpio_sel(gpio_sel),
         .uart_tx (uart_tx),
+`ifdef TIQORA_PERIPH_PLUS
+        .rst_ext  (rst),
+        .wdog_bite(wdog_bite),
+        .pwm_mask (pwm_mask),
+        .pwm_val  (pwm_val),
+`endif
         .uart_rx (pin_sync[3])
     );
 
     logic [7:0] func;
+`ifdef TIQORA_PERIPH_PLUS
+    assign func = (~pwm_mask & {t_now[23], illegal, halted, uart_tx, ovf, evt_pending, trig[1:0]})
+                | ( pwm_mask & pwm_val);
+`else
     assign func = {t_now[23], illegal, halted, uart_tx, ovf, evt_pending, trig[1:0]};
+`endif
     assign uo   = (gpio_sel & func) | (~gpio_sel & gpio_out);
 
     wire _unused_soc = &{1'b0, dbg_pc, s_rdata, reg_req, reg_we, reg_addr, reg_wdata, sync_status[31:24], sync_status[15:0],
                          sync_head, 1'b0};
 endmodule : tp_soc
+`undef TP_RST_CORE
+`undef TP_BOOT_PIN

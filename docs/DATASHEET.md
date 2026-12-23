@@ -194,6 +194,16 @@ Clock cycles of the 50 MHz design clock (one timebase tick each), measured in RT
 | `ui[2:0]` while reset is held set the QSPI read latency | ![by design](images/badges/design.svg) (`src/tp_soc.sv`) |
 | The bootloader refuses a length over 8 MB with `!` before storing a byte, accepts exactly 8 MB, and refuses an image whose check word does not match with `?`, so a corrupted image never runs | ![measured](images/badges/measured.svg) (blueprint 58c97dc, 2026-11-28, `make -C test boot`) |
 
+## Watchdog and PWM (general builds only)
+
+| | Evidence |
+|---|---|
+| Built with `TIQORA_PERIPH_PLUS` defined (the general sky130 builds, not the Tiny Tapeout tile): a watchdog at `0x3000_0024` (`WDOG_CTRL`) and `0x3000_0028` (`WDOG_KICK`), and two pulse-width modulation (PWM) channels at `0x3000_002C` (`PWM_CTRL`), `0x3000_0030` (`PWM0`) and `0x3000_0034` (`PWM1`); every existing register keeps its offset and reset value, and without the define these offsets read 0. docs/PERIPH.md has the register map | ![by design](images/badges/design.svg) (`src/periph/tp_periph.sv`) |
+| The watchdog is off at reset; once started only a reset stops it or changes its timeout of 2^(11+TO) core clocks (41 us to 1.34 s at 50 MHz). It counts clocks, not timing-unit ticks, so software that steps or trims the timebase cannot hold it off | ![by design](images/badges/design.svg) (`src/periph/tp_wdog.sv`) |
+| A C program from flash drives both PWM channels through directed and seeded random steps, kicks the watchdog eight times in time, starves it, then feeds it a wrong key; every GPIO and PWM pin on every clock and the edge of both watchdog resets match the reference model `sw/periph_model.py` | ![measured](images/badges/measured.svg) (v32-periph, 2026-12-23, Icarus Verilog 12.0, `make -C test periph`) |
+| A watchdog reset holds the chip in reset for 15 clocks with every output at its power-up value and both QSPI chip selects high, then boots from flash as the last external reset chose, even with BOOT (`ui[7]`) and the latency straps changed since | ![measured](images/badges/measured.svg) (v32-periph, 2026-12-23, Icarus Verilog 12.0, `make -C test periph`) |
+| Cell area (Yosys 0.33, sky130_fd_sc_hd typical corner): watchdog 1,688 um^2, both PWM channels 7,589 um^2; the Tiny Tapeout top with them is 62,076 um^2 against 52,414 um^2 without (+18.4%), which is why the tile is built without them | ![measured](images/badges/measured.svg) (v32-periph, 2026-12-23, Yosys 0.33, `bash syn/periph_area.sh`) |
+
 ## Known limitations
 
 | | Evidence |
@@ -231,17 +241,21 @@ The README's manufacturing-facts table, verbatim (each row's source is in `docs/
 - `src/bus/tp_bus.sv`
 - `src/core/tp_ncore.sv`
 - `src/periph/tp_periph.sv`
+- `src/periph/tp_wdog.sv`
 - `src/sync/sync_unit.sv`
 - `src/tp_pkg.sv`
 - `src/tp_soc.sv`
 - `sw/tp_apps.h`
 - `syn/formal/mutants.py`
 - `syn/formal/run.sh`
+- `syn/periph_area.sh`
+- `syn/tile_identity.sh`
 - `test/Makefile`
 - `test/tb_apps.sv`
 - `test/tb_boot.sv`
 - `test/tb_mcu.sv`
 - `test/tb_modes.sv`
+- `test/tb_periph.sv`
 - `test/tb_reset.sv`
 - `test/tb_stress.sv`
 - `test/tb_unmapped.sv`

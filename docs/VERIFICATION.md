@@ -29,6 +29,7 @@ Run everything with `cd test && make sim && make && make lint`, plus `make act` 
 | `make adjust` | a time step neither skips nor repeats a deadline (fires at the step; a broken equality comparator fails it) | 3 |
 | `make shared` | the timing unit and its reference model are byte-identical to Tiqora-Serial's (SHA-256 manifest in both repositories) | 7 files |
 | `make modes` | the CPU / GPU / TPU modes build (`TIQORA_MODES`, not in the tile): every GPU and TPU instruction against `sw/modes_model.py`, wrong-mode traps, switch latency ([docs/MODES.md](MODES.md)) | 230 |
+| `make periph` | the watchdog and PWM build (`TIQORA_PERIPH_PLUS`, not in the tile): a C program from flash runs directed and random PWM steps, kicks then starves the watchdog, then feeds it a wrong key; `sw/periph_model.py` predicts every driven pin on every clock and both resets ([docs/PERIPH.md](PERIPH.md)) | 22 + 1,035,734 pin values (v32-periph, SEED=1) |
 | `make syncref` | the timing unit against a Python reference model, every output on every clock, 60,000 random clocks in each of three builds, and no pin event lost without overflow (two bugs it found are fixed, [docs/TESTING.md](TESTING.md)) | 4 |
 | Tiny Tapeout pre-flight | CI's own project checker (TinyTapeout/tt-gds-action/precheck) on the routed 3x2 layout | passes (main 3684851, GitHub run 40431523830) |
 | `make timing` | critical-path estimate from real sky130 cell delays | 12.45 ns / 20 ns at the slow corner, 6.04 ns typical, estimate before wires (main 3684851, 2026-10-27) |

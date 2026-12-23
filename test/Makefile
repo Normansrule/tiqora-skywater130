@@ -20,6 +20,9 @@
 #   make modes      CPU / GPU / TPU modes (the TIQORA_MODES build): every GPU and
 #                   TPU instruction against sw/modes_model.py, wrong-mode traps,
 #                   switch latency, deadline edge across switches. SEED=n
+#   make periph     watchdog and PWM (the TIQORA_PERIPH_PLUS build): a C program from
+#                   flash drives PWM (directed and SEED-random steps), kicks then starves
+#                   the watchdog; sw/periph_model.py predicts every driven pin and reset
 #   make c          a Clang-compiled C program, from flash and over the UART bootloader
 #                   (needs: pip install ziglang pyelftools)
 #   make mcu        the chip used as a microcontroller: a C program from flash talks
@@ -75,14 +78,14 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review timebase-pins
+.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint periph periph-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review timebase-pins
 .PHONY: views views-lockstep views-page views-mutants views-memlat
 
-sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge demoboard printf spi readme latency cpi adjust modes tour shared syncref syncdiff docs
+sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge demoboard printf spi readme latency cpi adjust modes periph tour shared syncref syncdiff docs
 	@echo ""
 	@echo "all testbenches finished — check for FAILED above"
 
-lint: modes-lint
+lint: modes-lint periph-lint
 	verilator --lint-only -Wall --timing $(RTL) --top-module tt_um_normansrule_tiqora
 
 # Zero tool warnings: Verilator -Wall and Yosys synthesis must both be silent.
@@ -98,6 +101,25 @@ SEED ?= 1
 
 modes-lint:
 	verilator --lint-only -Wall --timing -DTIQORA_MODES $(MODES_RTL) --top-module tt_um_normansrule_tiqora
+
+# The watchdog and PWM build: the same RTL plus tp_wdog and tp_pwm, with
+# TIQORA_PERIPH_PLUS defined. The Tiny Tapeout tile never defines it either.
+PLUS_RTL = $(SRC)/periph/tp_wdog.sv $(SRC)/periph/tp_pwm.sv $(RTL)
+
+periph-lint:
+	verilator --lint-only -Wall --timing -DTIQORA_PERIPH_PLUS $(PLUS_RTL) --top-module tt_um_normansrule_tiqora
+
+PERIPH_SRCS = ../sw/crt0.S ../sw/lib/rt.c ../sw/examples/periph_e2e.c
+periph_rand.h: FORCE
+	python3 ../sw/mkperiph.py $(SEED) $@
+periph_flash.elf: pytools periph_rand.h $(PERIPH_SRCS) ../sw/link.ld ../sw/tiqora.h ../sw/tp_io.h ../sw/tp_periph_plus.h
+	$(ZCC) $(CFLAGS_C) -I$(CURDIR) -T ../sw/link.ld -Wl,--gc-sections -o $@ $(PERIPH_SRCS)
+periph: periph_flash.hex
+	python3 ../sw/periph_model.py
+	@sh iv.sh -g2012 -DTIQORA_PERIPH_PLUS -o tb_periph.vvp -s tb_periph $(PLUS_RTL) qspi_model.sv tb_periph.sv
+	sh vv.sh tb_periph.vvp +TRACE=periph_trace.txt
+	python3 ../sw/periph_model.py periph_trace.txt 2
+	@rm -f periph_trace.txt
 
 modes:
 	python3 ../sw/modes_model.py
@@ -215,6 +237,8 @@ targets-gl: prog
 	@test -n "$(GL_NL)" || { echo "targets-gl: run it through tapeout.py glsim"; exit 2; }
 	@sh iv.sh -g2012 $(GL_DEFS) -o tb_targets_gl.vvp -s tb_targets $(filter-out $(GL_EXCLUDE),$(TARGET_RTL)) $(GL_RTL) $(GL_NL) $(GL_MODELS) qspi_model.sv tb_targets.sv
 	@for p in $(GL_PROGS); do sh vv.sh tb_targets_gl.vvp +PROG=$$p +SEED=$(SEED) || exit 1; done
+
+FORCE:
 
 clean-sim:
 	rm -rf .zig-cache-test .zig-cache-act run_* tb_run_* readme_*

@@ -72,3 +72,6 @@ node_modules/
 test/qualify_ram.hex
 test/qual_expect_ram.txt
 test/views_gl/
+test/periph_rand.h
+test/periph_flash.hex
+test/periph_trace.txt
