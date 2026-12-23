@@ -75,3 +75,6 @@ test/views_gl/
 test/periph_rand.h
 test/periph_flash.hex
 test/periph_trace.txt
+test/periph_gl.hex
+test/periph_gl_expect.txt
+test/periph_gl_trace.txt

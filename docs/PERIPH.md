@@ -13,7 +13,10 @@ define off the tile's gate netlist is byte-for-byte the v31-modes netlist:
 `bash syn/tile_identity.sh v31-modes` reports `TILE NETLIST IDENTICAL`
 (6,090 cells), and with `-DTIQORA_PERIPH_PLUS` as its third argument it
 reports `CHANGED` and exits 1 (measured, v32-periph, 2026-12-23, Yosys 0.33).
-No tape-out target builds them yet; see [ROADMAP.md](ROADMAP.md).
+The tape-out target that builds them is `sky130-macro-periph`
+([targets/README.md](../targets/README.md)): the plain-pin sky130 macro
+with the define, run at gate level in lockstep with the RTL on a watchdog
+and PWM program (G7).
 
 The RTL (register-transfer level source) is one module per block, beside the existing peripherals:
 
