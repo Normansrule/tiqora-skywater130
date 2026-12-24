@@ -307,7 +307,10 @@ with the whole metrics file and the gate table.
   watchdog, PWM and SPI master (Yosys 0.33, sky130_fd_sc_hd tt liberty,
   `tapeout.py synth`) is 38.3% of
   420 × 420 µm, the ratio at which the other two sky130 macros placed at
-  56% to 62%.
+  56% to 62%. It placed at 63.3% and signed off 55/55 with G7 the first
+  time (worst setup +4.101 ns at max_ss_100C_1v60, worst hold +0.156 ns at
+  min_ff_n40C_1v95; LibreLane 3.0.14, run 51469587577); without the SPI
+  master it placed at 60.9% (run 51456486189).
 - **gf180** changes nothing in the RTL: the core has no technology cells.
 - **IHP SG13G2** changes nothing in the RTL either. Its cell rows are
   3.78 um tall against sky130's 2.72, so the same logic is about twice the

@@ -87,6 +87,41 @@
       ]
     },
     {
+      "name": "Watchdog, PWM and SPI master",
+      "steps": [
+        {
+          "step": "Python model and pin-level C program test",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v33-periph-target b3068f5, 2026-12-23",
+            "command": "make -C test periph SEED=1",
+            "result": "37 checks; 1,363,078 pin values and 71 loads match sw/periph_model.py; 26 of 26 audit mutants caught"
+          }
+        },
+        {
+          "step": "Tiny Tapeout tile unchanged with the peripherals off",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v33-periph-target b3068f5, 2026-12-23",
+            "command": "bash syn/tile_identity.sh v31-modes",
+            "result": "gate netlist identical, 6090 cells"
+          }
+        },
+        {
+          "step": "full sky130 chip with the peripherals",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v33-periph-target b3068f5, 2026-12-24",
+            "command": "python3 syn/targets/tapeout.py harden sky130-macro-periph (targets run 51469587577)",
+            "result": "sky130 hard macro with the watchdog, PWM and SPI master, 420 x 420 µm, 25 ns: 55/55 signoff gates (setup +4.101 ns max_ss_100C_1v60, hold +0.156 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 63.3%) and G7: the routed netlist in lockstep with the TIQORA_PERIPH_PLUS RTL on periph_gl.hex (12 result slots, 2 watchdog resets, 72,084 pin values checked by the model), xpulse, isa and wrap; 6/6 netlist mutants caught"
+          }
+        }
+      ]
+    },
+    {
       "name": "Basys 3 board",
       "steps": [
         {

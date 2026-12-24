@@ -33,7 +33,9 @@ io_delay_pct = 20
 # 0.33, sky130_fd_sc_hd tt liberty), 38.3% of 420 x 420. sky130-macro placed at
 # 62.3% from 38.2% synthesised (run 50766247310) and sky130-macro-modes at
 # 56.3% from 37.0% (run 51185039384); at those ratios this die places near
-# 58 to 63% (estimate), under the 70% signoff cap.
+# 58 to 63% (estimate), under the 70% signoff cap. Measured: 63.3%
+# (LibreLane 3.0.14, run 51469587577, b3068f5; 60.9% without the SPI
+# master, run 51456486189).
 die_um = [420, 420]
 density_pct = 50
 max_util_pct = 45
