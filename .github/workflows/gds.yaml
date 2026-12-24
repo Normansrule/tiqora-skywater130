@@ -18,6 +18,19 @@ jobs:
         with:
           pdk: sky130A
 
+      # The same inputs have routed two ways on different runners. Record the
+      # runner's CPU and the PDK's raw directory order (the PDK globs its cell
+      # LEFs unsorted) so a run's layout can be matched to its machine.
+      - name: Runner fingerprint
+        if: always()
+        shell: bash
+        run: |
+          lscpu | grep -E '^(Model name|CPU\(s\)|Hypervisor vendor):'
+          echo "avx512f: $(grep -c -w avx512f /proc/cpuinfo) of $(nproc) CPUs"
+          for d in "$HOME"/.ciel/ciel/sky130/versions/*/sky130A/libs.ref/sky130_fd_sc_hd/lef; do
+            echo "$d (raw order): $(ls -f "$d" | grep -v '^\.' | tr '\n' ' ')"
+          done
+
       # The flow's summary only says which corners violate. Print the signoff numbers
       # themselves, so the docs can quote this run instead of a local one.
       - name: Signoff timing per corner
@@ -102,6 +115,15 @@ jobs:
         shell: bash
         run: |
           for c in max_ss_100C_1v60 nom_ss_100C_1v60; do python3 syn/slew_trace.py runs/wokwi $c; done
+
+      # G4 lists only pins over 0.75 ns, so a pass says nothing about how close the
+      # layout came. Rerun the final view in the flow's own container and print the
+      # worst slew per corner. Informational only.
+      - name: Slew margin per corner
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: python3 syn/slew_margin.py runs/wokwi | tee -a "$GITHUB_STEP_SUMMARY"
 
   precheck:
     needs: gds

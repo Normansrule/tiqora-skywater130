@@ -9,7 +9,7 @@
 # repair keeps the dlygate4sd* cells it is meant to use.
 #
 # Regenerate: git -C open_pdks show 8afc8346:sky130/openlane/sky130_fd_sc_hd/drc_exclude.cells,
-#             then append the clkdlybuf4s* lines below.
+#             then append the clkdlybuf4s* lines below and sky130_fd_sc_hd__dfxtp_1.
 sky130_fd_sc_hd__a2111oi_0
 sky130_fd_sc_hd__a21boi_0
 sky130_fd_sc_hd__and2_0
@@ -82,3 +82,8 @@ sky130_fd_sc_hd__clkbuf_1
 # characterised range. Tried first on its own (2026-11-16), with no
 # added repair margin (margins of 30-55% left detailed routing at 246-1284
 # violations after 6 h, runs 43770788415 and 43792897057).
+
+# The dfxtp_1 flip-flop (2026-12-24): synthesis may not use it either
+# (src/synth_exclude.cells says why); listed here so the resizer never sizes
+# a dfxtp_2 back down to it.
+sky130_fd_sc_hd__dfxtp_1
