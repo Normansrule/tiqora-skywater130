@@ -3,7 +3,7 @@
 
 Every feature of the chip, against every way it is checked before and after tape-out. Each name in a cell is a real make target, proof, gate-level test or bring-up rung, looked up by `docs/tools/vplan.py --check`; an empty cell is a named gap. Simulation runs on every `make sim`, and formal, equivalence and gate level on their own targets; FPGA runs on the Basys 3 netlist and, when one is at hand, the board; bring-up rungs run on the first chip, which does not exist yet.
 
-**45 of 45** feature-by-method cells are covered by at least one check; **0** are named gaps, each with its reason. **5** more do not apply, each with its reason, and are not counted. The mutation scripts break the design **116** ways on purpose; the number in a cell counts the breaks its checks are known to catch.
+**45 of 45** feature-by-method cells are covered by at least one check; **0** are named gaps, each with its reason. **5** more do not apply, each with its reason, and are not counted. The mutation scripts break the design **133** ways on purpose; the number in a cell counts the breaks its checks are known to catch.
 
 | feature | simulation | formal | gate level | FPGA | bring-up |
 |---|---|---|---|---|---|
@@ -16,7 +16,7 @@ Every feature of the chip, against every way it is checked before and after tape
 | **UART, boot ROM and loader**<br>The boot ROM's prompt, the loader's checksum, the board bridge and the bring-up ladder, at the pins. | `boot`, `bridge`, `demoboard`, `spi`, `cocotb:test_hello_uart_and_gpio`, `cocotb:test_boot_strap_starts_bootloader` · 9 mutants | `tp_uart` · 5 mutants | `test_hello_uart_and_gpio`, `test_boot_strap_starts_bootloader` | `sim-qualify` · 7 mutants | `bootrom`, `load` |
 | **Reset and safe failure**<br>Clean outputs after reset, and an illegal or unmapped access raises a flag instead of hanging. | `reset`, `unmapped`, `cocotb:test_reset_state` · 8 mutants | `reset_pins` · 4 mutants | `test_reset_state` | `sim-qualify` · 7 mutants | `pins` |
 | **CPU, GPU and TPU modes**<br>One core switching between scalar, lane-parallel and matrix programs, against a Python model. | `modes` | `tp_simd`, `tp_mac:mac`, `tp_mac:mac_lane`, `tp_ncore:modes` · 9 mutants | n/a: the Tiny Tapeout tile is built without the mode switch | `sim-modes`, `netlist-modes` | n/a: the first chip is the Tiny Tapeout tile |
-| **Watchdog and pulse-width modulation (PWM)**<br>A watchdog that resets the chip unless kicked in time, and two glitch-free PWM channels on any output pin, clock by clock against a Python model. | `periph` · 15 mutants | `tp_wdog`, `tp_pwm`, `reset_pins` · 14 mutants | n/a: the Tiny Tapeout tile is built without the watchdog and the PWM channels | n/a: the Basys 3 build does not define TIQORA_PERIPH_PLUS yet | n/a: the first chip is the Tiny Tapeout tile |
+| **Watchdog, pulse-width modulation (PWM) and SPI master**<br>A watchdog that resets the chip unless kicked in time, two glitch-free PWM channels and a hardware SPI master in all four modes on any output pins, clock by clock against a Python model. | `periph` · 26 mutants | `tp_wdog`, `tp_pwm`, `tp_spi`, `reset_pins` · 20 mutants | n/a: the Tiny Tapeout tile is built without them (the sky130-macro-periph target runs them at gate level in its G7 gate, targets/README.md) | n/a: the Basys 3 build does not define TIQORA_PERIPH_PLUS yet | n/a: the first chip is the Tiny Tapeout tile |
 
 ## How each column is checked
 

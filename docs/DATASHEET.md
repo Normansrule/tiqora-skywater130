@@ -48,6 +48,9 @@ From `docs/progress.json` (the same source as the README's progress table). Only
 | CPU / GPU / TPU modes | CPU, GPU, TPU, CPU program at the Basys 3 pins (simulated) | ![done](images/badges/done.svg) | 9 checks; 25 printed lines match sw/modes_model.py; ![measured](images/badges/measured.svg) (v20 modes, 2026-10-18, `make -C fpga/basys3 sim-modes`) |
 | CPU / GPU / TPU modes | the same program on a real Basys 3 | ![not started](images/badges/todo.svg) | next: load build/qualify/tiqora_basys3_qualify.bit, run python3 fpga/basys3/qualify.py -p PORT, then make bit && make prog with modes_demo |
 | CPU / GPU / TPU modes | full sky130 chip with the modes | ![done](images/badges/done.svg) | sky130 hard macro with the modes, 460 x 460 µm, 25 ns: 55/55 signoff gates (setup +1.070 ns max_ss_100C_1v60, hold +0.134 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 56.3%) and G7: the routed netlist in lockstep with the TIQORA_MODES RTL on the CPU -> GPU -> TPU -> CPU program, 175 result slots and 46 traps checked, 4/4 netlist mutants caught; ![measured](images/badges/measured.svg) (v31-modes 26f9a69, 2026-12-22, `python3 syn/targets/tapeout.py harden sky130-macro-modes (targets run 51185039384)`) |
+| Watchdog, PWM and SPI master | Python model and pin-level C program test | ![done](images/badges/done.svg) | 37 checks; 1,363,078 pin values and 71 loads match sw/periph_model.py; 26 of 26 audit mutants caught; ![measured](images/badges/measured.svg) (v33-periph-target b3068f5, 2026-12-23, `make -C test periph SEED=1`) |
+| Watchdog, PWM and SPI master | Tiny Tapeout tile unchanged with the peripherals off | ![done](images/badges/done.svg) | gate netlist identical, 6090 cells; ![measured](images/badges/measured.svg) (v33-periph-target b3068f5, 2026-12-23, `bash syn/tile_identity.sh v31-modes`) |
+| Watchdog, PWM and SPI master | full sky130 chip with the peripherals | ![done](images/badges/done.svg) | sky130 hard macro with the watchdog, PWM and SPI master, 420 x 420 µm, 25 ns: 55/55 signoff gates (setup +4.101 ns max_ss_100C_1v60, hold +0.156 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 63.3%) and G7: the routed netlist in lockstep with the TIQORA_PERIPH_PLUS RTL on periph_gl.hex (12 result slots, 2 watchdog resets, 72,084 pin values checked by the model), xpulse, isa and wrap; 6/6 netlist mutants caught; ![measured](images/badges/measured.svg) (v33-periph-target b3068f5, 2026-12-24, `python3 syn/targets/tapeout.py harden sky130-macro-periph (targets run 51469587577)`) |
 | Basys 3 board | bitstream from the open flow | ![done](images/badges/done.svg) | Yosys + nextpnr-xilinx + prjxray bitstream; clk50 102.49 MHz, PASS at 50 MHz; ![measured](images/badges/measured.svg) (v23, 2026-12-12, `make -C fpga/basys3 bit-open`) |
 | Basys 3 board | gate netlist of the bitstream at the pins | ![done](images/badges/done.svg) | 4/4; ![measured](images/badges/measured.svg) (v20, 2026-10-18, `make -C fpga/basys3 netlist`) |
 | Basys 3 board | CPU, GPU, TPU demo on the bitstream's gate netlist | ![done](images/badges/done.svg) | 4/4; every serial character matches sw/modes_model.py; ![measured](images/badges/measured.svg) (v20 modes, Yosys 0.70, 2026-10-18, `make -C fpga/basys3 netlist-modes`) |
@@ -194,15 +197,17 @@ Clock cycles of the 50 MHz design clock (one timebase tick each), measured in RT
 | `ui[2:0]` while reset is held set the QSPI read latency | ![by design](images/badges/design.svg) (`src/tp_soc.sv`) |
 | The bootloader refuses a length over 8 MB with `!` before storing a byte, accepts exactly 8 MB, and refuses an image whose check word does not match with `?`, so a corrupted image never runs | ![measured](images/badges/measured.svg) (blueprint 58c97dc, 2026-11-28, `make -C test boot`) |
 
-## Watchdog and PWM (general builds only)
+## Watchdog, PWM and SPI (general builds only)
 
 | | Evidence |
 |---|---|
-| Built with `TIQORA_PERIPH_PLUS` defined (the general sky130 builds, not the Tiny Tapeout tile): a watchdog at `0x3000_0024` (`WDOG_CTRL`) and `0x3000_0028` (`WDOG_KICK`), and two pulse-width modulation (PWM) channels at `0x3000_002C` (`PWM_CTRL`), `0x3000_0030` (`PWM0`) and `0x3000_0034` (`PWM1`); every existing register keeps its offset and reset value, and without the define these offsets read 0. docs/PERIPH.md has the register map | ![by design](images/badges/design.svg) (`src/periph/tp_periph.sv`) |
+| Built with `TIQORA_PERIPH_PLUS` defined (the general sky130 builds, not the Tiny Tapeout tile): a watchdog at `0x3000_0024` (`WDOG_CTRL`) and `0x3000_0028` (`WDOG_KICK`), two pulse-width modulation (PWM) channels at `0x3000_002C` (`PWM_CTRL`), `0x3000_0030` (`PWM0`) and `0x3000_0034` (`PWM1`), and an SPI master at `0x3000_0038` (`SPI_CTRL`) and `0x3000_003C` (`SPI_DATA`); every existing register keeps its offset and reset value, and without the define these offsets read 0. docs/PERIPH.md has the register map | ![by design](images/badges/design.svg) (`src/periph/tp_periph.sv`) |
 | The watchdog is off at reset; once started only a reset stops it or changes its timeout of 2^(11+TO) core clocks (41 us to 1.34 s at 50 MHz). It counts clocks, not timing-unit ticks, so software that steps or trims the timebase cannot hold it off | ![by design](images/badges/design.svg) (`src/periph/tp_wdog.sv`) |
 | A C program from flash drives both PWM channels through directed and seeded random steps, kicks the watchdog eight times in time, starves it, then feeds it a wrong key; every GPIO and PWM pin on every clock and the edge of both watchdog resets match the reference model `sw/periph_model.py` | ![measured](images/badges/measured.svg) (v32-periph, 2026-12-23, Icarus Verilog 12.0, `make -C test periph`) |
 | A watchdog reset holds the chip in reset for 15 clocks with every output at its power-up value and both QSPI chip selects high, then boots from flash as the last external reset chose, even with BOOT (`ui[7]`) and the latency straps changed since | ![measured](images/badges/measured.svg) (v32-periph, 2026-12-23, Icarus Verilog 12.0, `make -C test periph`) |
-| Cell area (Yosys 0.33, sky130_fd_sc_hd typical corner): watchdog 1,688 um^2, both PWM channels 7,589 um^2; the Tiny Tapeout top with them is 62,076 um^2 against 52,414 um^2 without (+18.4%), which is why the tile is built without them | ![measured](images/badges/measured.svg) (v32-periph, 2026-12-23, Yosys 0.33, `bash syn/periph_area.sh`) |
+| The SPI master runs 8-bit transfers, most significant bit first, in all four SPI modes (CPOL, CPHA) at f_clk / (2 (DIV+1)), 25 MHz down to 98 kHz at 50 MHz; SCK and MOSI take the place of any two output pins' functions and MISO is any input pin, read through the capture unit's synchroniser. Reads are correct for DIV >= 1 with a slave output delay under 40 ns at 50 MHz; stores during a transfer are ignored | ![by design](images/badges/design.svg) (`src/periph/tp_spi.sv`) |
+| The C program also runs SPI transfers in all four modes against an SPI slave in the testbench: the master reads every byte the slave sends at DIV 1 and 7, the slave receives every byte sent, and every SCK and MOSI pin level on every clock and every load from the SPI registers match `sw/periph_model.py` | ![measured](images/badges/measured.svg) (v33-periph-target, 2026-12-23, Icarus Verilog 12.0, `make -C test periph`) |
+| Cell area (Yosys 0.33, sky130_fd_sc_hd typical corner): watchdog 1,688 um^2, both PWM channels 7,589 um^2, SPI master 2,246 um^2; the Tiny Tapeout top with them is 64,537 um^2 against 52,414 um^2 without (+23.1%), which is why the tile is built without them | ![measured](images/badges/measured.svg) (v33-periph-target, 2026-12-23, Yosys 0.33, `bash syn/periph_area.sh`) |
 
 ## Known limitations
 
@@ -241,10 +246,12 @@ The README's manufacturing-facts table, verbatim (each row's source is in `docs/
 - `src/bus/tp_bus.sv`
 - `src/core/tp_ncore.sv`
 - `src/periph/tp_periph.sv`
+- `src/periph/tp_spi.sv`
 - `src/periph/tp_wdog.sv`
 - `src/sync/sync_unit.sv`
 - `src/tp_pkg.sv`
 - `src/tp_soc.sv`
+- `sw/periph_model.py`
 - `sw/tp_apps.h`
 - `syn/formal/mutants.py`
 - `syn/formal/run.sh`

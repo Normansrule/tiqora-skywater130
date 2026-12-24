@@ -16,19 +16,22 @@ import random, sys
 PINS = [0, 1, 2, 3, 5, 6, 7]
 
 
-def step(r):
+def step(r, pins=PINS, keep=0x10):
+    """One step. pins: where a channel may be routed; keep: GPIO_SEL bits
+    always set (pins that keep their function: UART TX, and for
+    sw/mkperiphgl.py also HALT, which the lockstep bench waits on)."""
     def chan():
         top = r.choice([0, 1, 2, r.randint(3, 20), r.randint(3, 60), r.randint(60, 400)])
         duty = r.choice([0, top, top + 1, r.randint(0, top + 2), 0xFFFF])
         return ((duty & 0xFFFF) << 16) | top
     pre = r.choice([0, 0, 0, 1, 2, 3, 7])
     en = r.choice([1, 2, 3, 3, 3, 0])
-    p0, p1 = r.choice(PINS), r.choice(PINS)
+    p0, p1 = r.choice(pins), r.choice(pins)
     if r.random() < 0.15:
         p1 = p0
     route = (r.random() < 0.9) << 3 | p0, (r.random() < 0.9) << 3 | p1
     ctrl = en | pre << 4 | route[0] << 8 | route[1] << 12
-    sel = r.randint(0, 255) | 0x10
+    sel = r.randint(0, 255) | keep
     if r.random() < 0.6:            # usually show the routed pins
         sel |= 1 << p0 | 1 << p1
     gpio = r.randint(0, 255)

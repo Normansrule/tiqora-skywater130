@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# periph_area.sh — sky130 cell area of each TIQORA_PERIPH_PLUS block, and of
+# periph_area.sh — sky130 cell area of each TIQORA_PERIPH_PLUS block (the
+# watchdog, the PWM channels, the SPI master), and of
 # the Tiny Tapeout top with and without the define.
 #
 # The same measurement as syn/area_sky130.sh (Yosys synth -flatten, dfflibmap
@@ -33,6 +34,7 @@ block() {   # block MODULE FILE
 echo "yosys: $(yosys -V | grep -oP 'Yosys \S+')   library: $(basename "$LIB")"
 block tp_wdog src/periph/tp_wdog.sv
 block tp_pwm  src/periph/tp_pwm.sv
+block tp_spi  src/periph/tp_spi.sv
 off=$(bash syn/area_sky130.sh "$LIB" 2>/dev/null | grep -oP 'cell area \K[0-9,]+' | tr -d ,)
 on=$(PLUS=1 bash syn/area_sky130.sh "$LIB" 2>/dev/null | grep -oP 'cell area \K[0-9,]+' | tr -d ,)
 python3 - "$off" "$on" <<'PY'

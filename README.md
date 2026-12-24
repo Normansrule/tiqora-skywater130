@@ -147,6 +147,9 @@ Where Tiqora stands on the way to silicon. Every ✅ and 🔄 below names the ve
 |  |  | CPU, GPU, TPU, CPU program at the Basys 3 pins (simulated) | ✅ | 9 checks; 25 printed lines match sw/modes_model.py; measured (v20 modes, 2026-10-18, `make -C fpga/basys3 sim-modes`) |
 |  |  | the same program on a real Basys 3 | ⬜ | next: load build/qualify/tiqora_basys3_qualify.bit, run python3 fpga/basys3/qualify.py -p PORT, then make bit && make prog with modes_demo |
 |  |  | full sky130 chip with the modes | ✅ | sky130 hard macro with the modes, 460 x 460 µm, 25 ns: 55/55 signoff gates (setup +1.070 ns max_ss_100C_1v60, hold +0.134 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 56.3%) and G7: the routed netlist in lockstep with the TIQORA_MODES RTL on the CPU -> GPU -> TPU -> CPU program, 175 result slots and 46 traps checked, 4/4 netlist mutants caught; measured (v31-modes 26f9a69, 2026-12-22, `python3 syn/targets/tapeout.py harden sky130-macro-modes (targets run 51185039384)`) |
+| **Watchdog, PWM and SPI master** | `██████████` 3/3 | Python model and pin-level C program test | ✅ | 37 checks; 1,363,078 pin values and 71 loads match sw/periph_model.py; 26 of 26 audit mutants caught; measured (v33-periph-target b3068f5, 2026-12-23, `make -C test periph SEED=1`) |
+|  |  | Tiny Tapeout tile unchanged with the peripherals off | ✅ | gate netlist identical, 6090 cells; measured (v33-periph-target b3068f5, 2026-12-23, `bash syn/tile_identity.sh v31-modes`) |
+|  |  | full sky130 chip with the peripherals | ✅ | sky130 hard macro with the watchdog, PWM and SPI master, 420 x 420 µm, 25 ns: 55/55 signoff gates (setup +4.101 ns max_ss_100C_1v60, hold +0.156 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 63.3%) and G7: the routed netlist in lockstep with the TIQORA_PERIPH_PLUS RTL on periph_gl.hex (12 result slots, 2 watchdog resets, 72,084 pin values checked by the model), xpulse, isa and wrap; 6/6 netlist mutants caught; measured (v33-periph-target b3068f5, 2026-12-24, `python3 syn/targets/tapeout.py harden sky130-macro-periph (targets run 51469587577)`) |
 | **Basys 3 board** | `███████░░░` 5/7 | bitstream from the open flow | ✅ | Yosys + nextpnr-xilinx + prjxray bitstream; clk50 102.49 MHz, PASS at 50 MHz; measured (v23, 2026-12-12, `make -C fpga/basys3 bit-open`) |
 |  |  | gate netlist of the bitstream at the pins | ✅ | 4/4; measured (v20, 2026-10-18, `make -C fpga/basys3 netlist`) |
 |  |  | CPU, GPU, TPU demo on the bitstream's gate netlist | ✅ | 4/4; every serial character matches sw/modes_model.py; measured (v20 modes, Yosys 0.70, 2026-10-18, `make -C fpga/basys3 netlist-modes`) |
@@ -506,10 +509,11 @@ instructions on custom-2, and a TPU mode with an int8 dot-product accumulator on
 An instruction used outside its mode traps like any illegal instruction. Encodings, cost
 and evidence: [docs/MODES.md](docs/MODES.md). From C: `sw/tiqora_modes.h`.
 
-**Watchdog and PWM** (general builds only, not the Tiny Tapeout tile; `TIQORA_PERIPH_PLUS`).
-A watchdog that resets the chip unless software kicks it in time, and two pulse-width
+**Watchdog, PWM and SPI** (general builds only, not the Tiny Tapeout tile; `TIQORA_PERIPH_PLUS`).
+A watchdog that resets the chip unless software kicks it in time, two pulse-width
 modulation (PWM) channels with 16-bit period and duty that can take the place of any
-output pin's function. Registers, cost and evidence: [docs/PERIPH.md](docs/PERIPH.md).
+output pin's function, and a hardware SPI (serial peripheral interface) master, all four
+modes, up to 25 MHz, on any output pins. Registers, cost and evidence: [docs/PERIPH.md](docs/PERIPH.md).
 From C: `sw/tp_periph_plus.h`. What could come next, with measured costs:
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -804,7 +808,7 @@ read every line of, down to the transistors, with a timing unit most microcontro
 | `make adjust` | a time step neither skips nor repeats a deadline (fires at the step; a broken equality comparator fails it) | 3 |
 | `make shared` | the timing unit, its reference model and the in-chip trace tap are byte-identical to Tiqora-Serial's (SHA-256 manifest in both repositories) | 8 files |
 | `make modes` | the CPU / GPU / TPU modes build (`TIQORA_MODES`, not in the tile): every GPU and TPU instruction against `sw/modes_model.py`, wrong-mode traps, switch latency ([docs/MODES.md](docs/MODES.md)) | 230 |
-| `make periph` | the watchdog and PWM build (`TIQORA_PERIPH_PLUS`, not in the tile): a C program from flash runs directed and random PWM steps, kicks then starves the watchdog, then feeds it a wrong key; `sw/periph_model.py` predicts every driven pin on every clock and both resets ([docs/PERIPH.md](docs/PERIPH.md)) | 22 + 1,035,734 pin values (v32-periph, SEED=1) |
+| `make periph` | the watchdog, PWM and SPI build (`TIQORA_PERIPH_PLUS`, not in the tile): a C program from flash runs directed and random PWM steps, SPI transfers in all four modes against a slave in the bench, kicks then starves the watchdog, then feeds it a wrong key; `sw/periph_model.py` predicts every driven pin on every clock, every load from the new registers and both resets ([docs/PERIPH.md](docs/PERIPH.md)) | 37 + 1,363,078 pin values and 71 loads (v33-periph-target, SEED=1) |
 | `make syncref` | the timing unit against a Python reference model, every output on every clock, 60,000 random clocks in each of three builds, and no pin event lost without overflow (two bugs it found are fixed, [docs/TESTING.md](docs/TESTING.md)) | 4 |
 | `make syncdiff` | the same model on the timing unit inside the whole chip, driven by the CPU in four end-to-end benches (xpulse, mcu, wake, soc), every output on every clock; Tiqora-Serial runs it on its UART front end | 4 |
 | `make equiv` | formal proofs (Yosys SAT, k-induction, and equiv_induct for the operand select) that the timing unit's three speed rewrites, the timebase carry look-ahead, the stored deadline − 1 and the late operand select, behave exactly like the plain versions they replaced; 3 mutants each caught | proven (Yosys 0.70, branch timing-speed-2, 2026-11-02); needs a native Yosys, so not part of `make sim` |

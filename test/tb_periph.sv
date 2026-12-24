@@ -1,14 +1,21 @@
-// tb_periph.sv — the watchdog and the PWM channels (TIQORA_PERIPH_PLUS), at the pins.
+// tb_periph.sv — the watchdog, the PWM channels and the SPI master
+// (TIQORA_PERIPH_PLUS), at the pins.
 //
 // Runs sw/examples/periph_e2e.c from the QSPI flash model through the Tiny
 // Tapeout top built with TIQORA_PERIPH_PLUS, and:
 //   * checks the program's whole transcript on the UART, across the two
 //     watchdog resets it provokes (a starved watchdog, then a wrong key);
+//   * plays an SPI slave on the pins (SCK uo_out[2], MOSI uo_out[3], MISO
+//     ui_in[6], chip select uo_out[6]) in whichever mode the master runs:
+//     it answers 0x3C + n to the first byte of frame n and the complement of
+//     that byte to the second, and checks it received the bytes the program
+//     sent;
 //   * writes a trace (+TRACE=file): every store to the peripheral registers,
-//     every change on uo_out, and the edges where the chip's internal reset
-//     rose. sw/periph_model.py replays the stores and must predict every
-//     GPIO and PWM pin on every clock and the exact edge of each reset
-//     (make periph runs it);
+//     every load from the new ones (0x24 up) and what it returned, every
+//     change on ui_in and on uo_out, and the edges where the chip's internal
+//     reset rose. sw/periph_model.py replays the stores and the inputs and
+//     must predict every GPIO, PWM and SPI pin on every clock, every load
+//     and the exact edge of each reset (make periph runs it);
 //   * checks, from the pins, that each watchdog reset is a real one: every
 //     output at its power-up value while it is held, and the chip boots
 //     again from flash, not from the boot ROM, although BOOT (ui_in[7]) is
@@ -56,13 +63,16 @@ module tb_periph;
 
     // ---- the trace for sw/periph_model.py (observation only) ----
     integer    tf, edge_n = 0;
-    reg [7:0]  uo_last = 8'hxx;
+    reg [7:0]  uo_last = 8'hxx, ui_last = 8'hxx;
     reg        rstc_q = 1'b0;
     wire       p_wr   = dut.u_soc.p_req && dut.u_soc.p_we;
+    wire       p_rd   = dut.u_soc.p_req && !dut.u_soc.p_we && dut.u_soc.p_addr >= 4'd9;
     wire       rstc   = dut.u_soc.rst_core;
     always @(posedge clk) if (rst_n) begin
         if (uo_out !== uo_last) begin $fwrite(tf, "P %0d %02x\n", edge_n, uo_out); uo_last = uo_out; end
+        if (ui_in !== ui_last) begin $fwrite(tf, "I %0d %02x\n", edge_n, ui_in); ui_last = ui_in; end
         if (p_wr) $fwrite(tf, "W %0d %02x %08x\n", edge_n, {dut.u_soc.p_addr, 2'b00}, dut.u_soc.p_wdata);
+        if (p_rd) $fwrite(tf, "L %0d %02x %08x\n", edge_n, {dut.u_soc.p_addr, 2'b00}, dut.u_soc.p_rdata);
         if (rstc && !rstc_q) $fwrite(tf, "R %0d\n", edge_n);
         rstc_q = rstc;
         edge_n = edge_n + 1;
@@ -133,12 +143,55 @@ module tb_periph;
             boot_fetch_bad = boot_fetch_bad + 1;
     end
 
+    // ---- an SPI slave on the pins, in the master's mode ----
+    // The mode is read from the master's own register when the chip select
+    // falls. A leading edge takes SCK away from its idle level (CPOL); with
+    // CPHA 0 the slave samples MOSI on leading edges and shifts on trailing
+    // ones (bit 7 out when selected), with CPHA 1 the other way round. Its
+    // output changes 1 ns after its shift edge. Frame n answers 0x3C + n,
+    // then the complement of the first byte it received.
+    localparam int SPI_FRAMES = 6;
+    wire       s_sck = uo_out[2], s_mosi = uo_out[3], s_cs = uo_out[6];
+    reg        s_cpol = 1'b0, s_cpha = 1'b0, s_cs_q = 1'b1, s_sel = 1'b0;
+    reg  [7:0] s_out = 8'h00, s_in = 8'h00;
+    reg  [7:0] s_got [0:2*SPI_FRAMES-1];
+    integer    s_frame = 0, s_byte = 0, s_bit = 0;
+    always @(posedge clk) begin
+        if (rst_n && !rstc && s_frame < SPI_FRAMES && s_cs === 1'b0 && s_cs_q === 1'b1
+            && dut.u_soc.u_periph.u_spi.en === 1'b1) begin
+            s_cpol = dut.u_soc.u_periph.u_spi.cpol;
+            s_cpha = dut.u_soc.u_periph.u_spi.cpha;
+            s_out = 8'h3C + s_frame[7:0]; s_bit = 0; s_byte = 0; s_sel = 1'b1;
+            if (!s_cpha) ui_in[6] <= #1 s_out[7];
+        end
+        if (s_sel && s_cs !== 1'b0) begin s_sel = 1'b0; s_frame = s_frame + 1; end
+        s_cs_q = s_cs;
+    end
+    always @(s_sck) if (s_sel && (s_sck === 1'b0 || s_sck === 1'b1)) begin
+        if ((s_sck !== s_cpol) ^ s_cpha) begin          // sample edge
+            s_in = {s_in[6:0], s_mosi};
+            s_bit = s_bit + 1;
+            if (s_bit == 8) begin
+                if (s_byte < 2) s_got[2*s_frame + s_byte] = s_in;
+                if (s_byte == 0) s_out = ~s_in;
+                s_byte = s_byte + 1; s_bit = 0;
+            end
+        end else                                        // shift edge
+            ui_in[6] <= #1 s_out[7 - s_bit];
+    end
+
+    function automatic [7:0] spi_b1(input integer k); spi_b1 = 8'h5A + 8'h13 * k[7:0]; endfunction
+    function automatic [7:0] spi_b2(input integer k); spi_b2 = 8'hA5 ^ (8'h21 * k[7:0]); endfunction
+    function automatic logic [3:0] hexval(input [7:0] c);
+        hexval = (c >= "a") ? 4'(c - "a" + 10) : 4'(c - "0");
+    endfunction
+
     string trace;
     initial begin
         if (!$value$plusargs("TRACE=%s", trace)) trace = "periph_trace.txt";
         tf = $fopen(trace, "w");
         #1 $readmemh("periph_flash.hex", u_flash.mem);
-        $display("\n=== Tiqora: watchdog and PWM (TIQORA_PERIPH_PLUS), periph_e2e.c from flash ===");
+        $display("\n=== Tiqora: watchdog, PWM and SPI (TIQORA_PERIPH_PLUS), periph_e2e.c from flash ===");
         repeat (8) @(posedge clk);
         @(negedge clk) rst_n = 1'b1;
 
@@ -149,7 +202,24 @@ module tb_periph;
         chk(got && line_is("rb Y"), "PWM registers read back what was written");
         expect_line("rand");
         get_line(2000000);
-        chk(got && line_is("wdog"), "the random PWM steps ran to the end");
+        chk(got && line_is("spi"), "the random PWM steps ran to the end");
+        for (int k = 0; k < SPI_FRAMES; k++) begin : spi_frames
+            logic [15:0] v;
+            get_line(400000);
+            v = {hexval(line[6]), hexval(line[7]), hexval(line[8]), hexval(line[9])};
+            if (k < SPI_FRAMES - 1)
+                chk(got && len == 10 && line[0] == "x" && v == {8'h3C + k[7:0], ~spi_b1(k)},
+                    $sformatf("SPI frame %0d (mode %0d): the master read the slave's %02x %02x",
+                              k, k < 4 ? k : 3, 8'h3C + k[7:0], ~spi_b1(k)));
+            else
+                chk(got && len == 10 && line[0] == "x", "SPI frame 5 (25 MHz) ran; its read is checked by the model");
+            chk(s_got[2*k] === spi_b1(k) && s_got[2*k+1] === spi_b2(k),
+                $sformatf("SPI frame %0d: the slave received %02x %02x", k, s_got[2*k], s_got[2*k+1]));
+        end
+        expect_line("slock Y");
+        get_line(200000);
+        chk(got && line_is("spi done"), "SPI_CTRL ignored during a transfer; PWM over SCK; SPI off");
+        expect_line("wdog");
         expect_line("lock Y");
         get_line(200000);
         chk(got && line_is("kicked") && bites == 0, "eight kicks in time: no reset");

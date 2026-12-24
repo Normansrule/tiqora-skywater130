@@ -20,6 +20,20 @@
 // clock after the first trap. Lockstep alone cannot see a fault both copies
 // share (the same RTL); the slots compare with an independent model.
 //
+// With TB_PERIPH (targets/sky130-macro-periph.toml [lockstep], built with
+// TIQORA_PERIPH_PLUS) the macro copy is tiqora_macro_periph and the
+// reference has the watchdog, PWM channels and SPI master too. On the
+// peripheral program (periph_gl.hex, from sw/mkperiphgl.py: PWM directed and
+// random steps, an SPI byte in each mode with MISO on a random input, then
+// the watchdog starved and fed a wrong key, three boots) the
+// bench also checks every PSRAM slot named in periph_gl_expect.txt in both
+// copies' RAM (the register read-backs), that the reference's internal
+// reset rose exactly twice, and writes periph_gl_trace.txt: the
+// reference's peripheral stores and loads, the input pins, the macro's
+// pins and the reference's internal reset edges. test/Makefile then replays
+// it through sw/periph_model.py, which must predict every GPIO, PWM and SPI
+// pin of the macro on every clock, every load and both watchdog resets.
+//
 // Each target's pins are read back through its own pin map (the pad numbers
 // below are the ones in targets/*.toml) and compared with the reference
 // every clock: outputs, output enables and the QSPI bus. One differing clock
@@ -38,6 +52,8 @@ module tb_targets;
     localparam int TIMEOUT = 200000;
 `ifdef TB_MODES
     localparam int FWORDS = 4096;      // modes.hex is about 1100 words
+`elsif TB_PERIPH
+    localparam int FWORDS = 4096;      // periph_gl.hex is about 460 words
 `else
     localparam int FWORDS = 512;
 `endif
@@ -86,6 +102,8 @@ module tb_targets;
     wire [3:0] m_bus = m_sd_oe[0] ? m_sd_out : (!m_csf ? m_fsd : (!m_csa ? m_psd : 4'hF));
 `ifdef TB_MODES
     tiqora_macro_modes mac_dut (
+`elsif TB_PERIPH
+    tiqora_macro_periph mac_dut (
 `else
     tiqora_macro mac_dut (
 `endif
@@ -216,6 +234,14 @@ module tb_targets;
     always @(posedge clk) if (rst_n && ($random(seed) % 23 == 0))
         ui <= {1'b0, $random(seed) & 3'h7, 1'b1, $random(seed) & 3'h7};
 
+    // PSRAM word s of the macro copy and of the reference (result slots)
+    function automatic [31:0] m_word(input integer s);
+        m_word = {m_psram.mem[s*4+3], m_psram.mem[s*4+2], m_psram.mem[s*4+1], m_psram.mem[s*4]};
+    endfunction
+    function automatic [31:0] r_word(input integer s);
+        r_word = {r_psram.mem[s*4+3], r_psram.mem[s*4+2], r_psram.mem[s*4+1], r_psram.mem[s*4]};
+    endfunction
+
 `ifdef TB_MODES
     // ---------------------------------------------------------------
     // CPU / GPU / TPU modes: results against the independent model
@@ -240,12 +266,6 @@ module tb_targets;
             if (first_trap_clk < 0) first_trap_clk <= clk_n;
         end
     end
-    function automatic [31:0] m_word(input integer s);
-        m_word = {m_psram.mem[s*4+3], m_psram.mem[s*4+2], m_psram.mem[s*4+1], m_psram.mem[s*4]};
-    endfunction
-    function automatic [31:0] r_word(input integer s);
-        r_word = {r_psram.mem[s*4+3], r_psram.mem[s*4+2], r_psram.mem[s*4+1], r_psram.mem[s*4]};
-    endfunction
     task automatic modes_checks;
         string     kind_s, lbl;
         integer    fd, code, a_i, n_slot, n_exp, bad_m, bad_r, bad_t, j;
@@ -287,6 +307,64 @@ module tb_targets;
     endtask
 `endif
 
+`ifdef TB_PERIPH
+    // ---------------------------------------------------------------
+    // watchdog and PWM: read-backs against the contract, pins against
+    // sw/periph_model.py (through the trace; test/Makefile runs the model)
+    // ---------------------------------------------------------------
+    // Sampled at the falling edge, for the rising edge that follows, so the
+    // macro's pins are read settled whether it is RTL or a netlist. Edges
+    // are numbered from the first one after the external reset is released,
+    // as in test/tb_periph.sv.
+    integer    ptf = 0, p_edge = 0, n_bite = 0;
+    reg [7:0]  p_uo_last = 8'h00, p_ui_last = 8'h00;
+    reg        p_first = 1'b1, p_rstc_q = 1'b0;
+    wire       p_wr   = ref_dut.u_soc.p_req && ref_dut.u_soc.p_we;
+    wire       p_rd   = ref_dut.u_soc.p_req && !ref_dut.u_soc.p_we && ref_dut.u_soc.p_addr >= 4'd9;
+    wire       p_rstc = ref_dut.u_soc.rst_core;
+    always @(negedge clk) if (rst_n && ptf != 0) begin
+        if (p_first || m_uo !== p_uo_last) $fwrite(ptf, "P %0d %02x\n", p_edge, m_uo);
+        if (p_first || ui !== p_ui_last) $fwrite(ptf, "I %0d %02x\n", p_edge, ui);
+        p_first = 1'b0; p_uo_last = m_uo; p_ui_last = ui;
+        if (p_rd) $fwrite(ptf, "L %0d %02x %08x\n", p_edge, {ref_dut.u_soc.p_addr, 2'b00}, ref_dut.u_soc.p_rdata);
+        if (p_wr) $fwrite(ptf, "W %0d %02x %08x\n", p_edge, {ref_dut.u_soc.p_addr, 2'b00}, ref_dut.u_soc.p_wdata);
+        if (p_rstc && !p_rstc_q) begin $fwrite(ptf, "R %0d\n", p_edge); n_bite = n_bite + 1; end
+        p_rstc_q = p_rstc;
+    end
+    always @(posedge clk) if (rst_n && ptf != 0) p_edge <= p_edge + 1;
+
+    task automatic periph_checks;
+        string     kind_s, lbl;
+        integer    fd, code, a_i, n_slot, want_bites, bad_m, bad_r;
+        reg [31:0] b_v;
+        n_slot = 0; want_bites = -1; bad_m = 0; bad_r = 0;
+        fd = $fopen("periph_gl_expect.txt", "r");
+        if (fd == 0) $fatal(1, "cannot open periph_gl_expect.txt: run python3 ../sw/mkperiphgl.py");
+        code = 4;
+        while (code == 4) begin
+            code = $fscanf(fd, "%s %h %h %s\n", kind_s, a_i, b_v, lbl);
+            if (code == 4 && kind_s == "slot") begin
+                n_slot = n_slot + 1;
+                if (m_word(a_i) !== b_v) begin
+                    bad_m = bad_m + 1;
+                    $display("  FAIL  macro slot %0d got %08x want %08x (%0s)", a_i, m_word(a_i), b_v, lbl);
+                end
+                if (r_word(a_i) !== b_v) bad_r = bad_r + 1;
+            end
+            if (code == 4 && kind_s == "bites") want_bites = a_i;
+        end
+        $fclose(fd);
+        $fwrite(ptf, "E %0d\n", p_edge - 1);
+        $fclose(ptf);
+        ptf = 0;
+        $display("  periph: %0d read-back slots, %0d watchdog resets (%0d clocks traced in periph_gl_trace.txt)",
+                 n_slot, n_bite, p_edge);
+        chk(n_slot >= 12 && want_bites == 2, "periph_gl_expect.txt is complete (12 slots, 2 resets)");
+        chk(bad_m == 0, "every macro read-back slot holds what the watchdog and PWM contract says");
+        chk(bad_r == 0, "every reference read-back slot holds what the contract says");
+        chk(n_bite == want_bites, "the chip's internal reset rose once per expected watchdog reset");
+    endtask
+`endif
     reg [8*64-1:0] prog;
     initial begin
         if (!$value$plusargs("PROG=%s", prog)) prog = "xpulse.hex";
@@ -300,6 +378,9 @@ module tb_targets;
 `endif
 `ifndef TB_NO_OPF
         $readmemh(prog, o_flash.mem);
+`endif
+`ifdef TB_PERIPH
+        if (prog == "periph_gl.hex") ptf = $fopen("periph_gl_trace.txt", "w");
 `endif
         ui = 8'h08;
         repeat (20) @(posedge clk);
@@ -326,6 +407,9 @@ module tb_targets;
         chk(pad_rule_fail == 0, "pad rules held on every clock (inputs undriven, Openframe modes)");
 `ifdef TB_MODES
         if (prog == "modes.hex") modes_checks();
+`endif
+`ifdef TB_PERIPH
+        if (prog == "periph_gl.hex") periph_checks();
 `endif
         if (errors == 0) $display("tb_targets: %0d checks PASSED", checks);
         else             $display("tb_targets: %0d of %0d checks FAILED", errors, checks);

@@ -1,4 +1,4 @@
-"""mutants.py — break the shared timing unit (and Tiqora's register file, UART, QSPI bus, wait state machine, accelerators, watchdog, PWM and output-pin reset, and Tiqora-Serial's host port) on purpose and check that
+"""mutants.py — break the shared timing unit (and Tiqora's register file, UART, QSPI bus, wait state machine, accelerators, watchdog, PWM, SPI and output-pin reset, and Tiqora-Serial's host port) on purpose and check that
 syn/formal/run.sh fails on every one (the proofs are not vacuous).
 Usage, from the repository root: python3 syn/formal/mutants.py
 (MUTANT_K=<text> runs only the mutants whose name contains it)."""
@@ -59,6 +59,12 @@ muts = [
  ("PWM: a write restarts the period", "../periph/tp_pwm.sv", "if (cnt == top_a) begin", "if (cnt == top_a || ch_we[i]) begin"),
  ("PWM: channel 1 wins a shared pin", "../periph/tp_pwm.sv", "for (int i = NCH - 1; i >= 0; i--)", "for (int i = 0; i < NCH; i++)"),
  ("PWM: the output is high one count too long", "../periph/tp_pwm.sv", "out[i] <= (cnt < duty_a);", "out[i] <= (cnt <= duty_a);"),
+ ("SPI: a store to SPI_CTRL during a transfer changes it", "../periph/tp_spi.sv", "end else if (ctrl_we && !busy) begin", "end else if (ctrl_we) begin"),
+ ("SPI: SCK ignores CPHA", "../periph/tp_spi.sv", "sck   <= ~phase[0] ^ cpol ^ cpha;", "sck   <= ~phase[0] ^ cpol;"),
+ ("SPI: MISO read at the end of even half periods", "../periph/tp_spi.sv", "if (phase[0]) begin", "if (!phase[0]) begin"),
+ ("SPI: a transfer ends a half period early", "../periph/tp_spi.sv", "if (phase == 4'd15) begin", "if (phase == 4'd14) begin"),
+ ("SPI: MOSI sends bit 7 twice", "../periph/tp_spi.sv", "mosi <= sh[6];", "mosi <= sh[7];"),
+ ("SPI: SCK on its pin without EN", "../periph/tp_spi.sv", "if (en) begin", "if (1'b1) begin"),
  ("host: write data assembled most significant byte first", "../uart/tp_host_uart.sv", "payload <= {rx_data, payload[31:8]};", "payload <= {payload[23:0], rx_data};"),
  ("host: reply sent most significant byte first", "../uart/tp_host_uart.sv", "payload <= {8'd0, payload[31:8]};", "payload <= {payload[23:0], 8'd0};"),
  ("host: ping answers NAK", "../uart/tp_host_uart.sv", "payload <= {16'd0, VERSION, RSP_MAGIC};", "payload <= {16'd0, VERSION, RSP_NAK};"),

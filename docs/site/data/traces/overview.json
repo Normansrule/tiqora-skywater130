@@ -421,7 +421,7 @@
    "src/bus/tp_bus.sv": "d4952bc29530e89dc68a6aed4c7a31dcb3d1dcb5571579ae2f6f2225e3e00464",
    "src/core/tp_ncore.sv": "38d0f55ca5ed31e9e3548c644c622d6c79096b3296fd7fb33a8b089b590887a5",
    "src/core/tp_nregfile.sv": "09d6e11f07b673f51755a38a308f5d2edf0bdc9bcba88131bf019d48cdde7d54",
-   "src/periph/tp_periph.sv": "1a4d3c598908db5b99ad95696c972b1dd833a1973a6e2fe686abdad8476e9735",
+   "src/periph/tp_periph.sv": "111acb3ecbad1d60a9d0f1b456ca400dbc87beeaa813db98833f9ec4d74b39c3",
    "src/periph/tp_uart.sv": "78ace14205063d0d561eafebfddce4e07de18e9eaf88a92be1a7e097acf79ba5",
    "src/sync/sync_capture.sv": "2a14d3051ed4d0f9c8d4c6158cb148cfe515bceb8111fc9da123d9b3f984a907",
    "src/sync/sync_compare.sv": "906e497a6cff74d1842d599d2db29bedd40fc5a971828a5b69ff29fc9a545055",

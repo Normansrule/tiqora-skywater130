@@ -102,9 +102,9 @@ SEED ?= 1
 modes-lint:
 	verilator --lint-only -Wall --timing -DTIQORA_MODES $(MODES_RTL) --top-module tt_um_normansrule_tiqora
 
-# The watchdog and PWM build: the same RTL plus tp_wdog and tp_pwm, with
+# The watchdog, PWM and SPI build: the same RTL plus tp_wdog, tp_pwm and tp_spi, with
 # TIQORA_PERIPH_PLUS defined. The Tiny Tapeout tile never defines it either.
-PLUS_RTL = $(SRC)/periph/tp_wdog.sv $(SRC)/periph/tp_pwm.sv $(RTL)
+PLUS_RTL = $(SRC)/periph/tp_wdog.sv $(SRC)/periph/tp_pwm.sv $(SRC)/periph/tp_spi.sv $(RTL)
 
 periph-lint:
 	verilator --lint-only -Wall --timing -DTIQORA_PERIPH_PLUS $(PLUS_RTL) --top-module tt_um_normansrule_tiqora
@@ -141,6 +141,7 @@ prog:
 	python3 ../sw/mkfsmcov.py fsmcov.hex
 	python3 ../sw/mkfsmcov.py fsmcov_loop.hex --loop
 	python3 ../sw/mkmodes.py $(SEED) >/dev/null
+	python3 ../sw/mkperiphgl.py periph_gl.hex $(SEED)
 
 unit:
 	@sh iv.sh -g2012 -o tb_unit.vvp -s tb_unit $(RTL) tb_unit.sv
@@ -202,8 +203,10 @@ targets: prog
 	verilator --lint-only -Wall --timing -DUSE_POWER_PINS $(TARGET_RTL) --top-module user_project_wrapper
 	verilator --lint-only -Wall --timing -DUSE_POWER_PINS $(TARGET_RTL) --top-module openframe_project_wrapper
 	verilator --lint-only -Wall --timing -DTIQORA_MODES $(MODES_TARGET_RTL) --top-module tiqora_macro_modes
+	verilator --lint-only -Wall --timing -DTIQORA_PERIPH_PLUS $(PERIPH_TARGET_RTL) --top-module tiqora_macro_periph
 	$(MAKE) --no-print-directory targets-bench
 	$(MAKE) --no-print-directory targets-bench-modes
+	$(MAKE) --no-print-directory targets-bench-periph
 	python3 ../syn/targets/tapeout.py mutants
 	python3 ../syn/targets/tapeout.py rtl-mutants
 
@@ -223,6 +226,20 @@ targets-bench-modes:
 	@sh iv.sh -g2012 -DTIQORA_MODES -DTB_MODES -DTB_NO_CAR -DTB_NO_OPF -o tb_targets_modes.vvp -s tb_targets $(TARGET_RTL) $(SRC)/accel/tp_simd.sv $(SRC)/accel/tp_mac.sv $(SRC)/targets/tiqora_macro_modes.sv qspi_model.sv tb_targets.sv
 	@for p in $(MODES_PROGS); do sh vv.sh tb_targets_modes.vvp +PROG=$$p +SEED=$(SEED) || exit 1; done
 
+# The watchdog and PWM macro (targets/sky130-macro-periph.toml): the
+# reference is the Tiny Tapeout top built with TIQORA_PERIPH_PLUS too. On
+# periph_gl.hex (sw/mkperiphgl.py) the bench checks the register read-backs
+# and the watchdog resets (TB_PERIPH) and writes periph_gl_trace.txt, which
+# sw/periph_model.py must match pin for pin (PERIPH_GL_MODEL, after every
+# program that wrote it). The variables are the ones the target's
+# [lockstep] table gives G7.
+PERIPH_TARGET_RTL = $(PLUS_RTL) $(SRC)/targets/tiqora_macro.sv $(SRC)/targets/tiqora_macro_periph.sv
+PERIPH_PROGS = periph_gl.hex xpulse.hex isa.hex wrap.hex
+PERIPH_GL_MODEL = if [ -f periph_gl_trace.txt ]; then python3 ../sw/periph_model.py periph_gl_trace.txt 2 || exit 1; rm -f periph_gl_trace.txt; fi
+targets-bench-periph:
+	@sh iv.sh -g2012 -DTIQORA_PERIPH_PLUS -DTB_PERIPH -DTB_NO_CAR -DTB_NO_OPF -o tb_targets_periph.vvp -s tb_targets $(TARGET_RTL) $(SRC)/periph/tp_wdog.sv $(SRC)/periph/tp_pwm.sv $(SRC)/periph/tp_spi.sv $(SRC)/targets/tiqora_macro_periph.sv qspi_model.sv tb_targets.sv
+	@for p in $(PERIPH_PROGS); do rm -f periph_gl_trace.txt; sh vv.sh tb_targets_periph.vvp +PROG=$$p +SEED=$(SEED) || exit 1; $(PERIPH_GL_MODEL); done
+
 # Gate-level lockstep (python3 syn/targets/tapeout.py glsim TARGET): the same
 # bench and programs with one target's netlist, on its PDK's cell models, in
 # place of that target's RTL (GL_EXCLUDE). tapeout.py fills in the variables.
@@ -236,7 +253,7 @@ GL_PROGS ?= xpulse.hex isa.hex wrap.hex
 targets-gl: prog
 	@test -n "$(GL_NL)" || { echo "targets-gl: run it through tapeout.py glsim"; exit 2; }
 	@sh iv.sh -g2012 $(GL_DEFS) -o tb_targets_gl.vvp -s tb_targets $(filter-out $(GL_EXCLUDE),$(TARGET_RTL)) $(GL_RTL) $(GL_NL) $(GL_MODELS) qspi_model.sv tb_targets.sv
-	@for p in $(GL_PROGS); do sh vv.sh tb_targets_gl.vvp +PROG=$$p +SEED=$(SEED) || exit 1; done
+	@for p in $(GL_PROGS); do rm -f periph_gl_trace.txt; sh vv.sh tb_targets_gl.vvp +PROG=$$p +SEED=$(SEED) || exit 1; $(PERIPH_GL_MODEL); done
 
 FORCE:
 

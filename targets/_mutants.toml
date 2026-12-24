@@ -80,3 +80,43 @@ find = "else if (state == S_XP && is_mx && f3 == tp_pkg::MF3_SET) mode <= ir[21:
 replace = "else if (state == S_XP && is_mx && f3 == tp_pkg::MF3_SET) mode <= {ir[20], ir[21]};"
 why = "MSET swaps GPU and TPU: the CPU -> GPU -> TPU -> CPU switches go to the wrong mode"
 bench = ["make", "-s", "-C", "test", "targets-bench-modes"]
+
+# The watchdog and PWM macro (sky130-macro-periph). These lines are in the
+# RTL that both the reference and the macro are built from, so lockstep
+# alone cannot see them; the periph bench must catch each one through its
+# read-back slots, its count of watchdog resets, or sw/periph_model.py
+# replaying the trace of the macro's pins.
+[[mutant]]
+file = "src/periph/tp_wdog.sv"
+find = "assign bad_kick = en && kick_we && (wdata != KEY);"
+replace = "assign bad_kick = 1'b0;"
+why = "a wrong watchdog key is ignored instead of resetting the chip"
+bench = ["make", "-s", "-C", "test", "targets-bench-periph"]
+
+[[mutant]]
+file = "src/periph/tp_wdog.sv"
+find = "if (wdata[1]) fired <= 1'b0;"
+replace = "if (wdata[1]) fired <= fired;"
+why = "writing 1 to FIRED does not clear it"
+bench = ["make", "-s", "-C", "test", "targets-bench-periph"]
+
+[[mutant]]
+file = "src/periph/tp_pwm.sv"
+find = "out[i] <= (cnt < duty_a);"
+replace = "out[i] <= (cnt <= duty_a);"
+why = "a PWM output stays high one tick too long"
+bench = ["make", "-s", "-C", "test", "targets-bench-periph"]
+
+[[mutant]]
+file = "src/periph/tp_pwm.sv"
+find = "for (int i = NCH - 1; i >= 0; i--)"
+replace = "for (int i = 0; i < NCH; i++)"
+why = "channel 1 wins a pin both PWM channels name"
+bench = ["make", "-s", "-C", "test", "targets-bench-periph"]
+
+[[mutant]]
+file = "src/periph/tp_spi.sv"
+find = "if (phase[0]) begin"
+replace = "if (!phase[0]) begin"
+why = "the SPI master reads MISO at the end of even half periods"
+bench = ["make", "-s", "-C", "test", "targets-bench-periph"]

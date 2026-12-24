@@ -17,6 +17,7 @@ the tool version that produced it.
 | `tt-sky130` | Tiny Tapeout shuttle tile (the current submission) | `tt_um_normansrule_tiqora` | `.github/workflows/gds.yaml` |
 | `sky130-macro` | a hard macro for any sky130 chip: your own SoC, a multi-project die, another user area | `tiqora_macro` | `targets.yaml`, LibreLane |
 | `sky130-macro-modes` | the full sky130 chip with the CPU / GPU / TPU modes (`TIQORA_MODES`, docs/MODES.md): the same pins, plus the mode register, GPU byte SIMD and TPU MAC | `tiqora_macro_modes` | `targets.yaml`, LibreLane |
+| `sky130-macro-periph` | the full sky130 chip with the watchdog and the two PWM channels (`TIQORA_PERIPH_PLUS`, docs/PERIPH.md): the same pins; a PWM channel takes the place of a `gpio_out` pin's function | `tiqora_macro_periph` | `targets.yaml`, LibreLane |
 | `caravel-sky130` | the Efabless Caravel user project area (the chipIgnite harness) | `user_project_wrapper` around `tiqora_caravel_core` | `targets.yaml`, two LibreLane stages |
 | `openframe-sky130` | the Efabless Openframe padframe: Tiqora is the whole chip, 44 GPIO, no management core | `openframe_project_wrapper` around `tiqora_openframe_core` | `targets.yaml`, two LibreLane stages |
 | `gf180-macro` | the same macro on GlobalFoundries gf180mcuD, 5 V cells | `tiqora_macro` | `targets.yaml`, LibreLane |
@@ -26,12 +27,16 @@ Every target builds the same core: the Tiny Tapeout source list in
 `info.yaml` minus the Tiny Tapeout top (rule T2). `sky130-macro-modes` adds
 the two accelerator units (`src/accel/`) after it and synthesises with
 `TIQORA_MODES` on top of the inherited defines (`[design] defines`); the
-Tiny Tapeout tile never defines it (`syn/tile_identity.sh`). What a target adds is a
+Tiny Tapeout tile never defines it (`syn/tile_identity.sh`).
+`sky130-macro-periph` does the same with the watchdog and PWM blocks
+(`src/periph/tp_wdog.sv`, `tp_pwm.sv`) and `TIQORA_PERIPH_PLUS`, which the
+tile never defines either. What a target adds is a
 top, a process design kit (PDK), a die, a clock and, for a frame, a pin map.
 
 ```
 src/targets/tiqora_macro.sv          plain-pin macro (hand-written, small)
 src/targets/tiqora_macro_modes.sv    the same with the modes; fails to build without TIQORA_MODES
+src/targets/tiqora_macro_periph.sv   the same with the watchdog and PWM; fails to build without TIQORA_PERIPH_PLUS
 src/targets/tiqora_caravel_core.sv   generated: Caravel pad logic + the macro
 src/targets/user_project_wrapper.sv  generated: Caravel's fixed wrapper, wiring only
 src/targets/tiqora_openframe_core.sv generated: Openframe pad logic + the macro
@@ -147,13 +152,33 @@ order; and the macro's ILLEGAL pin rising the clock after the first
 wrong-mode trap. `make targets` runs it on the RTL macro
 (`targets-bench-modes`: modes.hex, then the three programs above).
 
+With `TB_PERIPH` (the `sky130-macro-periph` `[lockstep]` defines) the
+reference is built with `TIQORA_PERIPH_PLUS`, `tiqora_macro_periph` takes
+the macro's place and, on `periph_gl.hex` (`sw/mkperiphgl.py`: the story of
+`make periph`'s C program, assembled in Python because the harden job has
+no C compiler: PWM directed cases and random steps from `sw/mkperiph.py`'s
+generator, then the watchdog started with a 2,048-clock timeout, locked,
+kicked in time, starved, then fed a wrong key; the chip boots three times,
+with the stage in PSRAM), the bench checks after the run the ten register
+read-back slots in both copies' RAM against the contract
+(`periph_gl_expect.txt`) and that the reference's internal reset rose
+exactly twice. It also writes `periph_gl_trace.txt`: the reference's
+peripheral stores, the macro's pins and the reset edges. `test/Makefile`
+then replays it through `sw/periph_model.py`, which must predict every GPIO
+and PWM pin of the macro on every clock and both watchdog resets; in G7
+the macro is the routed netlist. `make targets` runs it on the RTL macro
+(`targets-bench-periph`: periph_gl.hex, then the three programs).
+
 Each check has mutants (`tapeout.py mutants`, `tapeout.py rtl-mutants`):
-43 broken target descriptions, 600 broken or missing signoff metrics and 12
+43 broken target descriptions, 710 broken or missing signoff metrics and 17
 broken RTL lines or pin maps, each of which must make the check fail. Four
 of the RTL mutants break the modes in RTL that the reference shares (a GPU
 saturating add, TMAC accumulation, a GPU instruction legal outside GPU
 mode, MSET's mode field), so only the modes bench's slot and trap checks
-can catch them; an RTL mutant may name its own `bench`.
+can catch them; four more do the same to the watchdog and PWM (a wrong key
+ignored, FIRED not cleared, a PWM output one tick long, channel 1 winning a
+shared pin), caught only by the periph bench's slots, reset count and
+model; an RTL mutant may name its own `bench`.
 
 ## Signoff gates
 
@@ -196,7 +221,12 @@ does both, with GPU mode's register bit (`u_core.mode[0]`: every MSET GPU
 leaves the core in CPU mode) and one TPU accumulator bit
 (`u_core.u_mac.acc[5]`); its G7 passes only if the bench passes on the
 routed netlist, fails on each of the four mutants and passes on the
-`clock-tree` variant.
+`clock-tree` variant. `sky130-macro-periph` does the same with four
+registers: bit 11 of the watchdog's clock count (`u_wdog.cnt[11]`: with
+TO 0 the starved watchdog never resets the chip), bit 3 of its reset-hold
+count (`u_wdog.bite_cnt[3]`), PWM channel 1's output (`u_pwm.out[1]`) and
+bit 3 of the SPI master's half-period count (`u_spi.phase[3]`: no frame ever
+ends, so BUSY never clears).
 When G7 fails, `harden` (and `glsim --xtrace`) dumps the netlist instance
 until the first mismatch and walks the first X on an output pin back to its
 source: a flip-flop never loaded since time 0, a cell whose output went X
@@ -271,6 +301,16 @@ with the whole metrics file and the gate table.
   max_ss_100C_1v60, so place and route now repairs against 0.70 ns
   (`[pnr_limits]`; signoff keeps the PDK's 0.75 ns). At 0.65 ns the first
   post-route repair did not finish in 5.5 h (run 51111622083).
+- **sky130-macro-periph** is the same recipe again, with the modes
+  target's 0.70 ns place-and-route slew limit from the start, on a die
+  sized from its measured cell area: 67,614 µm² synthesised with the
+  watchdog, PWM and SPI master (Yosys 0.33, sky130_fd_sc_hd tt liberty,
+  `tapeout.py synth`) is 38.3% of
+  420 × 420 µm, the ratio at which the other two sky130 macros placed at
+  56% to 62%. It placed at 63.3% and signed off 55/55 with G7 the first
+  time (worst setup +4.101 ns at max_ss_100C_1v60, worst hold +0.156 ns at
+  min_ff_n40C_1v95; LibreLane 3.0.14, run 51469587577); without the SPI
+  master it placed at 60.9% (run 51456486189).
 - **gf180** changes nothing in the RTL: the core has no technology cells.
 - **IHP SG13G2** changes nothing in the RTL either. Its cell rows are
   3.78 um tall against sky130's 2.72, so the same logic is about twice the
