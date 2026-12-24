@@ -9,7 +9,17 @@
 # PNR_EXCLUDED_CELL_FILE (drc_exclude.cells), which this file does not touch.
 # Placement and CTS still resize any cell that needs more drive.
 #
+# One drive-strength-1 cell is added back to the list: the dfxtp_1 flip-flop
+# (last line), so every plain flip-flop is a dfxtp_2. Every slow-corner
+# max-slew violator of v31 and v32 was a register-file dfxtp_1 driving a hold
+# buffer over a long wire, and post-route repair cannot resize it. With
+# dfxtp_2 the gds signoff passes 7/7 on Intel and AMD runners alike (worst
+# slew 0.661 ns at max_ss against the 0.75 ns limit, exp-tt2-c runs
+# 51474862586, 51474866040, 51474869025). Synthesis area +1,321 um^2 (1,056
+# flip-flops x 1.25 um^2; 51,531 -> 52,852 um^2, measured in those runs).
+#
 # Regenerate: git -C open_pdks show 8afc8346:sky130/openlane/sky130_fd_sc_hd/no_synth.cells | grep -v '_1$'
+#             then append sky130_fd_sc_hd__dfxtp_1.
 sky130_fd_sc_hd__clkbuf_16
 sky130_fd_sc_hd__clkbuf_2
 sky130_fd_sc_hd__clkbuf_4
@@ -68,3 +78,4 @@ sky130_fd_sc_hd__sdlclkp_4
 sky130_fd_sc_hd__sedfxbp_2
 sky130_fd_sc_hd__sedfxtp_2
 sky130_fd_sc_hd__sedfxtp_4
+sky130_fd_sc_hd__dfxtp_1
