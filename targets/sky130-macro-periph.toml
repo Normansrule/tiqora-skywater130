@@ -1,13 +1,14 @@
-# sky130-macro-periph — the full sky130 chip with the watchdog and the two
-# PWM channels: the plain-pin macro built with TIQORA_PERIPH_PLUS
-# (docs/PERIPH.md), for a chip with room for them. No new pins: a PWM
-# channel takes the place of a gpio_out pin's function and the watchdog's
-# reset stays inside. The Tiny Tapeout tile never has them
+# sky130-macro-periph — the full sky130 chip with the watchdog, the two PWM
+# channels and the SPI master: the plain-pin macro built with
+# TIQORA_PERIPH_PLUS (docs/PERIPH.md), for a chip with room for them. No new
+# pins: a PWM channel or SPI's SCK and MOSI take the place of a gpio_out
+# pin's function, MISO is a gpio_in pin and the watchdog's reset stays
+# inside. The Tiny Tapeout tile never has them
 # (syn/tile_identity.sh proves its netlist does not change); this target is
 # where they are hardened.
 name = "sky130-macro-periph"
 kind = "macro"
-summary = "Hard macro for a full sky130 chip, with the watchdog and PWM"
+summary = "Hard macro for a full sky130 chip, with the watchdog, PWM and SPI"
 pdk = "sky130A"
 
 # The sky130-macro recipe, which passed 55/55 and G7 (targets run
@@ -18,7 +19,7 @@ inherit_tt = ["VERILOG_DEFINES", "LAYERS_RC", "GRT_DESIGN_REPAIR_MAX_SLEW_PCT", 
 
 [design]
 top = "tiqora_macro_periph"
-files = ["src/periph/tp_wdog.sv", "src/periph/tp_pwm.sv", "src/targets/tiqora_macro.sv", "src/targets/tiqora_macro_periph.sv"]
+files = ["src/periph/tp_wdog.sv", "src/periph/tp_pwm.sv", "src/periph/tp_spi.sv", "src/targets/tiqora_macro.sv", "src/targets/tiqora_macro_periph.sv"]
 # added to the inherited VERILOG_DEFINES (TP_SKY130_DRIVE)
 defines = ["TIQORA_PERIPH_PLUS"]
 clock_port = "clk"
@@ -28,11 +29,11 @@ clock_period_ns = 25.0
 io_delay_pct = 20
 
 [floorplan]
-# Sized from measurement: 65,358 um2 of cells (tapeout.py synth, Yosys
-# 0.33, sky130_fd_sc_hd tt liberty), 37.1% of 420 x 420. sky130-macro placed at
+# Sized from measurement: 67,614 um2 of cells (tapeout.py synth, Yosys
+# 0.33, sky130_fd_sc_hd tt liberty), 38.3% of 420 x 420. sky130-macro placed at
 # 62.3% from 38.2% synthesised (run 50766247310) and sky130-macro-modes at
 # 56.3% from 37.0% (run 51185039384); at those ratios this die places near
-# 56 to 60% (estimate), under the 70% signoff cap.
+# 58 to 63% (estimate), under the 70% signoff cap.
 die_um = [420, 420]
 density_pct = 50
 max_util_pct = 45
@@ -48,23 +49,25 @@ max_util_pct = 70
 
 # G7 and the RTL lockstep bench (make targets): the reference is the Tiny
 # Tapeout top built with the same feature define, so it has the watchdog
-# and PWM too; TB_PERIPH makes the bench instantiate tiqora_macro_periph
+# PWM and SPI too; TB_PERIPH makes the bench instantiate tiqora_macro_periph
 # and, on the peripheral program (periph_gl.hex, sw/mkperiphgl.py: PWM
-# directed and random steps, the watchdog starved and fed a wrong key,
-# three boots), check the register read-backs in RAM against the contract
-# and the macro's pins on every clock against sw/periph_model.py.
+# directed and random steps, an SPI byte in each mode, the watchdog starved
+# and fed a wrong key, three boots), check the register read-backs in RAM
+# against the contract and the macro's pins on every clock, and every load
+# from the new registers, against sw/periph_model.py.
 [lockstep]
 defines = ["TIQORA_PERIPH_PLUS", "TB_PERIPH"]
-rtl = ["src/periph/tp_wdog.sv", "src/periph/tp_pwm.sv"]
+rtl = ["src/periph/tp_wdog.sv", "src/periph/tp_pwm.sv", "src/periph/tp_spi.sv"]
 programs = ["periph_gl.hex", "xpulse.hex", "isa.hex", "wrap.hex"]
 # Netlist mutants on top of the framework's (glsim --mutants), each of which
 # must fail the bench: bit 11 of the watchdog's clock count read as 0
 # everywhere (TO 0 never expires, so the starved watchdog never resets the
 # chip), bit 3 of its reset-hold count read as 0 (the reset is held for the
 # wrong number of clocks), and PWM channel 1's output register read as 0
-# (the channel never rises on its pin). They name registers by the
-# flattened names Yosys keeps for them.
-netlist_mutants = ["net-stuck:u_mac.u_soc.u_periph.u_wdog.cnt[11]", "net-stuck:u_mac.u_soc.u_periph.u_wdog.bite_cnt[3]", "net-stuck:u_mac.u_soc.u_periph.u_pwm.out[1]"]
+# (the channel never rises on its pin), and the top bit of the SPI
+# master's half-period count (a transfer never reaches its last half
+# period). They name registers by the flattened names Yosys keeps for them.
+netlist_mutants = ["net-stuck:u_mac.u_soc.u_periph.u_wdog.cnt[11]", "net-stuck:u_mac.u_soc.u_periph.u_wdog.bite_cnt[3]", "net-stuck:u_mac.u_soc.u_periph.u_pwm.out[1]", "net-stuck:u_mac.u_soc.u_periph.u_spi.phase[3]"]
 # run them, and the clock-tree variant, on the routed netlist in harden too:
 # G7 passes only if every mutant is caught and the variant still passes
 harden_mutants = true

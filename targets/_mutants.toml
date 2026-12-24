@@ -113,3 +113,10 @@ find = "for (int i = NCH - 1; i >= 0; i--)"
 replace = "for (int i = 0; i < NCH; i++)"
 why = "channel 1 wins a pin both PWM channels name"
 bench = ["make", "-s", "-C", "test", "targets-bench-periph"]
+
+[[mutant]]
+file = "src/periph/tp_spi.sv"
+find = "if (phase[0]) begin"
+replace = "if (!phase[0]) begin"
+why = "the SPI master reads MISO at the end of even half periods"
+bench = ["make", "-s", "-C", "test", "targets-bench-periph"]

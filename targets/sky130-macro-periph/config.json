@@ -19,6 +19,7 @@
         "dir::../../src/tp_soc.sv",
         "dir::../../src/periph/tp_wdog.sv",
         "dir::../../src/periph/tp_pwm.sv",
+        "dir::../../src/periph/tp_spi.sv",
         "dir::../../src/targets/tiqora_macro.sv",
         "dir::../../src/targets/tiqora_macro_periph.sv"
     ],

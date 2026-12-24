@@ -22,16 +22,17 @@
 //
 // With TB_PERIPH (targets/sky130-macro-periph.toml [lockstep], built with
 // TIQORA_PERIPH_PLUS) the macro copy is tiqora_macro_periph and the
-// reference has the watchdog and PWM channels too. On the peripheral
-// program (periph_gl.hex, from sw/mkperiphgl.py: PWM directed and random
-// steps, then the watchdog starved and fed a wrong key, three boots) the
+// reference has the watchdog, PWM channels and SPI master too. On the
+// peripheral program (periph_gl.hex, from sw/mkperiphgl.py: PWM directed and
+// random steps, an SPI byte in each mode with MISO on a random input, then
+// the watchdog starved and fed a wrong key, three boots) the
 // bench also checks every PSRAM slot named in periph_gl_expect.txt in both
 // copies' RAM (the register read-backs), that the reference's internal
 // reset rose exactly twice, and writes periph_gl_trace.txt: the
-// reference's peripheral stores, the macro's pins and the reference's
-// internal reset edges. test/Makefile then replays it through
-// sw/periph_model.py, which must predict every GPIO and PWM pin of the
-// macro on every clock and both watchdog resets.
+// reference's peripheral stores and loads, the input pins, the macro's
+// pins and the reference's internal reset edges. test/Makefile then replays
+// it through sw/periph_model.py, which must predict every GPIO, PWM and SPI
+// pin of the macro on every clock, every load and both watchdog resets.
 //
 // Each target's pins are read back through its own pin map (the pad numbers
 // below are the ones in targets/*.toml) and compared with the reference
@@ -52,7 +53,7 @@ module tb_targets;
 `ifdef TB_MODES
     localparam int FWORDS = 4096;      // modes.hex is about 1100 words
 `elsif TB_PERIPH
-    localparam int FWORDS = 4096;      // periph_gl.hex is about 400 words
+    localparam int FWORDS = 4096;      // periph_gl.hex is about 460 words
 `else
     localparam int FWORDS = 512;
 `endif
@@ -316,13 +317,16 @@ module tb_targets;
     // are numbered from the first one after the external reset is released,
     // as in test/tb_periph.sv.
     integer    ptf = 0, p_edge = 0, n_bite = 0;
-    reg [7:0]  p_uo_last = 8'h00;
+    reg [7:0]  p_uo_last = 8'h00, p_ui_last = 8'h00;
     reg        p_first = 1'b1, p_rstc_q = 1'b0;
     wire       p_wr   = ref_dut.u_soc.p_req && ref_dut.u_soc.p_we;
+    wire       p_rd   = ref_dut.u_soc.p_req && !ref_dut.u_soc.p_we && ref_dut.u_soc.p_addr >= 4'd9;
     wire       p_rstc = ref_dut.u_soc.rst_core;
     always @(negedge clk) if (rst_n && ptf != 0) begin
         if (p_first || m_uo !== p_uo_last) $fwrite(ptf, "P %0d %02x\n", p_edge, m_uo);
-        p_first = 1'b0; p_uo_last = m_uo;
+        if (p_first || ui !== p_ui_last) $fwrite(ptf, "I %0d %02x\n", p_edge, ui);
+        p_first = 1'b0; p_uo_last = m_uo; p_ui_last = ui;
+        if (p_rd) $fwrite(ptf, "L %0d %02x %08x\n", p_edge, {ref_dut.u_soc.p_addr, 2'b00}, ref_dut.u_soc.p_rdata);
         if (p_wr) $fwrite(ptf, "W %0d %02x %08x\n", p_edge, {ref_dut.u_soc.p_addr, 2'b00}, ref_dut.u_soc.p_wdata);
         if (p_rstc && !p_rstc_q) begin $fwrite(ptf, "R %0d\n", p_edge); n_bite = n_bite + 1; end
         p_rstc_q = p_rstc;
@@ -355,7 +359,7 @@ module tb_targets;
         ptf = 0;
         $display("  periph: %0d read-back slots, %0d watchdog resets (%0d clocks traced in periph_gl_trace.txt)",
                  n_slot, n_bite, p_edge);
-        chk(n_slot >= 10 && want_bites == 2, "periph_gl_expect.txt is complete (10 slots, 2 resets)");
+        chk(n_slot >= 12 && want_bites == 2, "periph_gl_expect.txt is complete (12 slots, 2 resets)");
         chk(bad_m == 0, "every macro read-back slot holds what the watchdog and PWM contract says");
         chk(bad_r == 0, "every reference read-back slot holds what the contract says");
         chk(n_bite == want_bites, "the chip's internal reset rose once per expected watchdog reset");

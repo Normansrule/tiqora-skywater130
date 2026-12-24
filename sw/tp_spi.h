@@ -1,10 +1,12 @@
 // tp_spi.h — SPI master in software, on the GPIO pins. Mode 0 (clock idles
 // low, data sampled on the rising edge), MSB first.
 //
-// Tiqora has no SPI hardware — area goes to the core and the timing unit —
-// but GPIO_SET / GPIO_CLR change one pin per store, so a software SPI is short
-// and has no read-modify-write races. It runs at roughly 100 kHz at 50 MHz:
-// fine for sensors, flash IDs and small displays.
+// The Tiny Tapeout tile has no SPI hardware — area goes to the core and the
+// timing unit — but GPIO_SET / GPIO_CLR change one pin per store, so a
+// software SPI is short and has no read-modify-write races. It runs at
+// roughly 100 kHz at 50 MHz: fine for sensors, flash IDs and small displays.
+// The general builds (TIQORA_PERIPH_PLUS) also have a hardware SPI master,
+// up to 25 MHz in all four modes: tp_spi_* in tp_periph_plus.h.
 //
 // Default pins (override by defining them before including this file):
 //   SCK  uo_out[1]    MOSI uo_out[2]    CS  uo_out[3] (active low)

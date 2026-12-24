@@ -72,7 +72,8 @@ if [ "${PLUS:-0}" = 1 ]; then
     READS=$(printf '%s\n' "$READS" | sed 's/^read_verilog -sv /read_verilog -sv -DTIQORA_PERIPH_PLUS /')
     READS="$READS
 read_verilog -sv -DTIQORA_PERIPH_PLUS src/periph/tp_wdog.sv
-read_verilog -sv -DTIQORA_PERIPH_PLUS src/periph/tp_pwm.sv"
+read_verilog -sv -DTIQORA_PERIPH_PLUS src/periph/tp_pwm.sv
+read_verilog -sv -DTIQORA_PERIPH_PLUS src/periph/tp_spi.sv"
 fi
 
 # yowasp runs sandboxed to the working directory, so stage the library here,

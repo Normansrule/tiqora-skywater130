@@ -102,9 +102,9 @@ SEED ?= 1
 modes-lint:
 	verilator --lint-only -Wall --timing -DTIQORA_MODES $(MODES_RTL) --top-module tt_um_normansrule_tiqora
 
-# The watchdog and PWM build: the same RTL plus tp_wdog and tp_pwm, with
+# The watchdog, PWM and SPI build: the same RTL plus tp_wdog, tp_pwm and tp_spi, with
 # TIQORA_PERIPH_PLUS defined. The Tiny Tapeout tile never defines it either.
-PLUS_RTL = $(SRC)/periph/tp_wdog.sv $(SRC)/periph/tp_pwm.sv $(RTL)
+PLUS_RTL = $(SRC)/periph/tp_wdog.sv $(SRC)/periph/tp_pwm.sv $(SRC)/periph/tp_spi.sv $(RTL)
 
 periph-lint:
 	verilator --lint-only -Wall --timing -DTIQORA_PERIPH_PLUS $(PLUS_RTL) --top-module tt_um_normansrule_tiqora
@@ -237,7 +237,7 @@ PERIPH_TARGET_RTL = $(PLUS_RTL) $(SRC)/targets/tiqora_macro.sv $(SRC)/targets/ti
 PERIPH_PROGS = periph_gl.hex xpulse.hex isa.hex wrap.hex
 PERIPH_GL_MODEL = if [ -f periph_gl_trace.txt ]; then python3 ../sw/periph_model.py periph_gl_trace.txt 2 || exit 1; rm -f periph_gl_trace.txt; fi
 targets-bench-periph:
-	@sh iv.sh -g2012 -DTIQORA_PERIPH_PLUS -DTB_PERIPH -DTB_NO_CAR -DTB_NO_OPF -o tb_targets_periph.vvp -s tb_targets $(TARGET_RTL) $(SRC)/periph/tp_wdog.sv $(SRC)/periph/tp_pwm.sv $(SRC)/targets/tiqora_macro_periph.sv qspi_model.sv tb_targets.sv
+	@sh iv.sh -g2012 -DTIQORA_PERIPH_PLUS -DTB_PERIPH -DTB_NO_CAR -DTB_NO_OPF -o tb_targets_periph.vvp -s tb_targets $(TARGET_RTL) $(SRC)/periph/tp_wdog.sv $(SRC)/periph/tp_pwm.sv $(SRC)/periph/tp_spi.sv $(SRC)/targets/tiqora_macro_periph.sv qspi_model.sv tb_targets.sv
 	@for p in $(PERIPH_PROGS); do rm -f periph_gl_trace.txt; sh vv.sh tb_targets_periph.vvp +PROG=$$p +SEED=$(SEED) || exit 1; $(PERIPH_GL_MODEL); done
 
 # Gate-level lockstep (python3 syn/targets/tapeout.py glsim TARGET): the same

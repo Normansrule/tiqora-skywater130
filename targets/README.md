@@ -170,7 +170,7 @@ the macro is the routed netlist. `make targets` runs it on the RTL macro
 (`targets-bench-periph`: periph_gl.hex, then the three programs).
 
 Each check has mutants (`tapeout.py mutants`, `tapeout.py rtl-mutants`):
-43 broken target descriptions, 710 broken or missing signoff metrics and 16
+43 broken target descriptions, 710 broken or missing signoff metrics and 17
 broken RTL lines or pin maps, each of which must make the check fail. Four
 of the RTL mutants break the modes in RTL that the reference shares (a GPU
 saturating add, TMAC accumulation, a GPU instruction legal outside GPU
@@ -221,10 +221,12 @@ does both, with GPU mode's register bit (`u_core.mode[0]`: every MSET GPU
 leaves the core in CPU mode) and one TPU accumulator bit
 (`u_core.u_mac.acc[5]`); its G7 passes only if the bench passes on the
 routed netlist, fails on each of the four mutants and passes on the
-`clock-tree` variant. `sky130-macro-periph` does the same with three
+`clock-tree` variant. `sky130-macro-periph` does the same with four
 registers: bit 11 of the watchdog's clock count (`u_wdog.cnt[11]`: with
 TO 0 the starved watchdog never resets the chip), bit 3 of its reset-hold
-count (`u_wdog.bite_cnt[3]`) and PWM channel 1's output (`u_pwm.out[1]`).
+count (`u_wdog.bite_cnt[3]`), PWM channel 1's output (`u_pwm.out[1]`) and
+bit 3 of the SPI master's half-period count (`u_spi.phase[3]`: no frame ever
+ends, so BUSY never clears).
 When G7 fails, `harden` (and `glsim --xtrace`) dumps the netlist instance
 until the first mismatch and walks the first X on an output pin back to its
 source: a flip-flop never loaded since time 0, a cell whose output went X
@@ -301,8 +303,9 @@ with the whole metrics file and the gate table.
   post-route repair did not finish in 5.5 h (run 51111622083).
 - **sky130-macro-periph** is the same recipe again, with the modes
   target's 0.70 ns place-and-route slew limit from the start, on a die
-  sized from its measured cell area: 65,358 µm² synthesised (Yosys 0.33,
-  sky130_fd_sc_hd tt liberty, `tapeout.py synth`) is 37.1% of
+  sized from its measured cell area: 67,614 µm² synthesised with the
+  watchdog, PWM and SPI master (Yosys 0.33, sky130_fd_sc_hd tt liberty,
+  `tapeout.py synth`) is 38.3% of
   420 × 420 µm, the ratio at which the other two sky130 macros placed at
   56% to 62%.
 - **gf180** changes nothing in the RTL: the core has no technology cells.

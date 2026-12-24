@@ -41,7 +41,7 @@ files() { sed -n 's/^RTL *+\?= *\$(SRC)\//'"$2"'\//p' "$1" | tr '\n' ' '; }
 net() {   # net SRC_DIR MAKEFILE OUT DEFINES
     local extra=""
     case "$4" in *TIQORA_MODES*) extra="$(basename "$1")/accel/tp_simd.sv $(basename "$1")/accel/tp_mac.sv" ;; esac
-    case "$4" in *TIQORA_PERIPH_PLUS*) extra="$extra $(basename "$1")/periph/tp_wdog.sv $(basename "$1")/periph/tp_pwm.sv" ;; esac
+    case "$4" in *TIQORA_PERIPH_PLUS*) extra="$extra $(basename "$1")/periph/tp_wdog.sv $(basename "$1")/periph/tp_pwm.sv $(basename "$1")/periph/tp_spi.sv" ;; esac
     ( cd "$1/.." && yosys -q -p "read_verilog -sv -DSYNTHESIS $4 $(files "$2" "$(basename "$1")") $extra;
         synth -top tt_um_normansrule_tiqora -flatten; dfflibmap -liberty $LIB; abc -liberty $LIB;
         opt_clean -purge; write_verilog -noattr $3" >/dev/null 2>&1 )

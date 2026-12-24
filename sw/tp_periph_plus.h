@@ -1,5 +1,6 @@
-// tp_periph_plus.h — the watchdog and the two pulse-width modulation (PWM)
-// channels from C. Pairs with tp_io.h.
+// tp_periph_plus.h — the watchdog, the two pulse-width modulation (PWM)
+// channels and the serial peripheral interface (SPI) master from C. Pairs
+// with tp_io.h.
 //
 // These registers exist only in builds with TIQORA_PERIPH_PLUS defined (the
 // general sky130 / FPGA builds; docs/PERIPH.md). On the Tiny Tapeout tile
@@ -14,11 +15,15 @@
 #define PWM_CTRL       TP_PERIPH[11]   // 0x2C: enables, prescaler, pins
 #define PWM0           TP_PERIPH[12]   // 0x30: {DUTY, TOP} of channel 0
 #define PWM1           TP_PERIPH[13]   // 0x34: {DUTY, TOP} of channel 1
+#define SPI_CTRL       TP_PERIPH[14]   // 0x38: divider, mode, pins; bit 31 BUSY
+#define SPI_DATA       TP_PERIPH[15]   // 0x3C: write starts a transfer; read the byte
 
 #define TP_WDOG_EN     (1u << 0)
 #define TP_WDOG_FIRED  (1u << 1)
 #define TP_WDOG_KEY    0xA5u
 #define TP_WDOG_TO(c)  (((c) >> 4) & 15u)
+#define TP_SPI_BUSY    (1u << 31)
+#define TP_SPI_EN      (1u << 10)
 
 // ---- watchdog ----------------------------------------------------------
 // Start it: the chip resets unless tp_wdog_kick() comes within
@@ -68,4 +73,35 @@ static inline void tp_pwm_route(uint32_t ch, uint32_t pin) {
 static inline void tp_pwm_unroute(uint32_t ch) {
     PWM_CTRL &= ~(15u << (8u + 4u * (ch & 1u)));
 }
+// ---- SPI master ----------------------------------------------------------
+// Hardware SPI, 8 bits per transfer, most significant bit first. SCK runs at
+// f_clk / (2 (div+1)): div 1 is 12.5 MHz at 50 MHz, div 3 (the reset value)
+// 6.25 MHz. mode is the usual SPI mode 0..3 (bit 1 CPOL, bit 0 CPHA). SCK
+// and MOSI appear on uo_out[sck] and uo_out[mosi] in place of those pins'
+// functions; MISO is read from ui_in[miso]. A transfer reads MISO correctly
+// for div >= 1 (docs/PERIPH.md); div 0 (25 MHz) is for writing only. The
+// chip select is any GPIO pin: drive it with GPIO_CLR / GPIO_SET around the
+// transfers. sw/tp_spi.h is the software SPI for builds without this block.
+static inline void tp_spi_begin(uint32_t div, uint32_t mode, uint32_t sck, uint32_t mosi, uint32_t miso) {
+    while (SPI_CTRL & TP_SPI_BUSY) { }  // a store while busy would be ignored
+    SPI_CTRL = (div & 0xFFu) | ((mode >> 1) & 1u) << 8 | (mode & 1u) << 9 | TP_SPI_EN
+             | (sck & 7u) << 12 | (mosi & 7u) << 16 | (miso & 7u) << 20;
+    pins_use_function((1u << (sck & 7u)) | (1u << (mosi & 7u)));
+}
+// Stop showing SCK and MOSI; the pins get their own functions back.
+static inline void tp_spi_end(void) {
+    while (SPI_CTRL & TP_SPI_BUSY) { }
+    SPI_CTRL = SPI_CTRL & ~(TP_SPI_EN | TP_SPI_BUSY);
+}
+static inline int tp_spi_busy(void) { return (SPI_CTRL & TP_SPI_BUSY) != 0u; }
+// Send one byte and return the byte received meanwhile.
+static inline uint8_t tp_spi_transfer(uint8_t out) {
+    while (SPI_CTRL & TP_SPI_BUSY) { }
+    SPI_DATA = out;
+    uint32_t v;
+    do { v = SPI_DATA; } while (v & TP_SPI_BUSY);
+    return (uint8_t)v;
+}
+// SPI_CTRL reads 3 (the divider) after reset, 0 where there is no SPI block.
+static inline int tp_spi_present(void) { return SPI_CTRL != 0u; }
 #endif

@@ -506,10 +506,11 @@ instructions on custom-2, and a TPU mode with an int8 dot-product accumulator on
 An instruction used outside its mode traps like any illegal instruction. Encodings, cost
 and evidence: [docs/MODES.md](docs/MODES.md). From C: `sw/tiqora_modes.h`.
 
-**Watchdog and PWM** (general builds only, not the Tiny Tapeout tile; `TIQORA_PERIPH_PLUS`).
-A watchdog that resets the chip unless software kicks it in time, and two pulse-width
+**Watchdog, PWM and SPI** (general builds only, not the Tiny Tapeout tile; `TIQORA_PERIPH_PLUS`).
+A watchdog that resets the chip unless software kicks it in time, two pulse-width
 modulation (PWM) channels with 16-bit period and duty that can take the place of any
-output pin's function. Registers, cost and evidence: [docs/PERIPH.md](docs/PERIPH.md).
+output pin's function, and a hardware SPI (serial peripheral interface) master, all four
+modes, up to 25 MHz, on any output pins. Registers, cost and evidence: [docs/PERIPH.md](docs/PERIPH.md).
 From C: `sw/tp_periph_plus.h`. What could come next, with measured costs:
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -804,7 +805,7 @@ read every line of, down to the transistors, with a timing unit most microcontro
 | `make adjust` | a time step neither skips nor repeats a deadline (fires at the step; a broken equality comparator fails it) | 3 |
 | `make shared` | the timing unit, its reference model and the in-chip trace tap are byte-identical to Tiqora-Serial's (SHA-256 manifest in both repositories) | 8 files |
 | `make modes` | the CPU / GPU / TPU modes build (`TIQORA_MODES`, not in the tile): every GPU and TPU instruction against `sw/modes_model.py`, wrong-mode traps, switch latency ([docs/MODES.md](docs/MODES.md)) | 230 |
-| `make periph` | the watchdog and PWM build (`TIQORA_PERIPH_PLUS`, not in the tile): a C program from flash runs directed and random PWM steps, kicks then starves the watchdog, then feeds it a wrong key; `sw/periph_model.py` predicts every driven pin on every clock and both resets ([docs/PERIPH.md](docs/PERIPH.md)) | 22 + 1,035,734 pin values (v32-periph, SEED=1) |
+| `make periph` | the watchdog, PWM and SPI build (`TIQORA_PERIPH_PLUS`, not in the tile): a C program from flash runs directed and random PWM steps, SPI transfers in all four modes against a slave in the bench, kicks then starves the watchdog, then feeds it a wrong key; `sw/periph_model.py` predicts every driven pin on every clock, every load from the new registers and both resets ([docs/PERIPH.md](docs/PERIPH.md)) | 37 + 1,363,078 pin values and 71 loads (v33-periph-target, SEED=1) |
 | `make syncref` | the timing unit against a Python reference model, every output on every clock, 60,000 random clocks in each of three builds, and no pin event lost without overflow (two bugs it found are fixed, [docs/TESTING.md](docs/TESTING.md)) | 4 |
 | `make syncdiff` | the same model on the timing unit inside the whole chip, driven by the CPU in four end-to-end benches (xpulse, mcu, wake, soc), every output on every clock; Tiqora-Serial runs it on its UART front end | 4 |
 | `make equiv` | formal proofs (Yosys SAT, k-induction, and equiv_induct for the operand select) that the timing unit's three speed rewrites, the timebase carry look-ahead, the stored deadline − 1 and the late operand select, behave exactly like the plain versions they replaced; 3 mutants each caught | proven (Yosys 0.70, branch timing-speed-2, 2026-11-02); needs a native Yosys, so not part of `make sim` |

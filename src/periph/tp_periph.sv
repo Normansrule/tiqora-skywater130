@@ -22,9 +22,11 @@
 //   0x2C    PWM_CTRL    RW      enables, prescaler, pins     (tp_pwm.sv)
 //   0x30    PWM0        RW      {DUTY, TOP} of channel 0     (tp_pwm.sv)
 //   0x34    PWM1        RW      {DUTY, TOP} of channel 1     (tp_pwm.sv)
+//   0x38    SPI_CTRL    RW      SPI master: divider, mode, pins (tp_spi.sv)
+//   0x3C    SPI_DATA    RW      start a transfer / last byte (tp_spi.sv)
 //
-// Without it those offsets read 0 and ignore writes, as 0x38 and 0x3C
-// always do. docs/PERIPH.md has the contract and the measured cost.
+// Without it those offsets read 0 and ignore writes. docs/PERIPH.md has the
+// contract and the measured cost.
 //
 // SET/CLR/XOR are the RP2040's trick: changing one pin is a single store,
 // with no read-modify-write and no race against other code touching other
@@ -55,8 +57,8 @@ module tp_periph #(
 `ifdef TIQORA_PERIPH_PLUS
     input  wire  logic        rst_ext,    // the external reset alone (the watchdog's)
     output logic              wdog_bite,  // tp_soc ORs it into every other reset
-    output logic [7:0]        pwm_mask,   // pins whose function is a PWM channel
-    output logic [7:0]        pwm_val,
+    output logic [7:0]        pwm_mask,   // pins whose function is a PWM channel or SPI
+    output logic [7:0]        pwm_val,    // (PWM first, then SCK, then MOSI)
 `endif
     input  wire  logic        uart_rx     // already synchronized
 );
@@ -75,6 +77,8 @@ module tp_periph #(
     localparam logic [3:0] R_PCTL = 4'd11;
     localparam logic [3:0] R_PWM0 = 4'd12;
     localparam logic [3:0] R_PWM1 = 4'd13;
+    localparam logic [3:0] R_SCTL = 4'd14;
+    localparam logic [3:0] R_SDAT = 4'd15;
 `endif
 
     logic        wr, rd;
@@ -122,6 +126,8 @@ module tp_periph #(
     logic [31:0]      wdog_rdata;
     logic [15:0]      pwm_ctrl;
     logic [63:0]      pwm_ch;
+    logic [7:0]       ch_mask, ch_val, spi_mask, spi_val;
+    logic [31:0]      spi_ctrl, spi_data;
 
     tp_wdog u_wdog (
         .clk       (clk),
@@ -141,9 +147,26 @@ module tp_periph #(
         .wdata   (wdata),
         .ctrl_q  (pwm_ctrl),
         .ch_q    (pwm_ch),
-        .pin_mask(pwm_mask),
-        .pin_val (pwm_val)
+        .pin_mask(ch_mask),
+        .pin_val (ch_val)
     );
+
+    tp_spi u_spi (
+        .clk     (clk),
+        .rst     (rst),
+        .ctrl_we (wr && addr == R_SCTL),
+        .data_we (wr && addr == R_SDAT),
+        .wdata   (wdata),
+        .pins_in (gpio_in),
+        .ctrl_q  (spi_ctrl),
+        .data_q  (spi_data),
+        .pin_mask(spi_mask),
+        .pin_val (spi_val)
+    );
+
+    // a PWM channel wins a pin it shares with SCK or MOSI
+    assign pwm_mask = ch_mask | spi_mask;
+    assign pwm_val  = (ch_mask & ch_val) | (~ch_mask & spi_mask & spi_val);
 `endif
 
     always_comb begin
@@ -159,6 +182,8 @@ module tp_periph #(
             R_PCTL:  rdata = {16'd0, pwm_ctrl};
             R_PWM0:  rdata = pwm_ch[31:0];
             R_PWM1:  rdata = pwm_ch[63:32];
+            R_SCTL:  rdata = spi_ctrl;
+            R_SDAT:  rdata = spi_data;
 `endif
             default: rdata = 32'd0;
         endcase

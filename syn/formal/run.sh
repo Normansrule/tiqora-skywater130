@@ -89,9 +89,10 @@ prove sync_capture  syn/formal/capture_props.svh +FILTW=2
 [ -f "$SRC/../core/tp_nregfile.sv" ] && prove tp_nregfile syn/formal/regfile_props.svh
 [ -f "$SRC/../periph/tp_uart.sv" ] && prove tp_uart syn/formal/uart_props.svh
 [ -f "$SRC/../periph/tp_uart.sv" ] && prove tp_uart syn/formal/uart_props.svh -DF_TX_ONLY
-# watchdog and PWM (built with TIQORA_PERIPH_PLUS: the general builds, not the tile)
+# watchdog, PWM and SPI (built with TIQORA_PERIPH_PLUS: the general builds, not the tile)
 [ -f "$SRC/../periph/tp_wdog.sv" ] && prove tp_wdog syn/formal/wdog_props.svh -DTIQORA_PERIPH_PLUS
 [ -f "$SRC/../periph/tp_pwm.sv" ] && prove tp_pwm syn/formal/pwm_props.svh -DTIQORA_PERIPH_PLUS
+[ -f "$SRC/../periph/tp_spi.sv" ] && prove tp_spi syn/formal/spi_props.svh -DTIQORA_PERIPH_PLUS
 [ -f "$SRC/../bus/qspi_ctrl.sv" ] && prove_sat qspi_ctrl syn/formal/qspi_props.svh
 [ -f "$SRC/../core/tp_ncore.sv" ] && prove_sat tp_ncore syn/formal/wait_props.svh @core/tp_nregfile.sv
 # CPU/GPU/TPU modes (built with TIQORA_MODES: FPGA and full sky130, not the tile)
@@ -129,9 +130,9 @@ prove_reset() {   # prove_reset [define extra.sv ...]: the build with that defin
     fi
 }
 [ -f syn/formal/reset_pins.txt ] && { [ -z "${FORMAL_ONLY:-}" ] || [ "$FORMAL_ONLY" = reset_pins ]; } && prove_reset
-# the same pins with the watchdog and PWM built in: the power-up pin states do not move
+# the same pins with the watchdog, PWM and SPI built in: the power-up pin states do not move
 [ -f syn/formal/reset_pins.txt ] && [ -f "$SRC/../periph/tp_wdog.sv" ] && { [ -z "${FORMAL_ONLY:-}" ] || [ "$FORMAL_ONLY" = reset_pins ]; } \
-    && prove_reset -DTIQORA_PERIPH_PLUS periph/tp_wdog.sv periph/tp_pwm.sv
+    && prove_reset -DTIQORA_PERIPH_PLUS periph/tp_wdog.sv periph/tp_pwm.sv $( [ -f "$SRC/../periph/tp_spi.sv" ] && echo periph/tp_spi.sv )
 [ "$n" -gt 0 ] || { echo "FAIL  no proof matched FORMAL_ONLY=${FORMAL_ONLY:-}"; exit 1; }
 echo "$n checks, 0 failures"
 echo "FORMAL PROOFS PASSED"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mkperiphgl.py — build test/periph_gl.hex, the watchdog and PWM program for
+"""mkperiphgl.py — build test/periph_gl.hex, the watchdog, PWM and SPI program for
 the sky130-macro-periph target's lockstep bench and its gate-level check (G7),
 and test/periph_gl_expect.txt, what its register read-backs must be.
 
@@ -15,7 +15,11 @@ because the harden job has no C compiler. It boots three times; PSRAM
 
   boot 1  PWM: directed cases (two channels, a mid-period update, duty 0 and
           full, both channels on one pin, prescaler 8, a one-tick period),
-          then random steps from sw/mkperiph.py's generator. Watchdog: start
+          then random steps from sw/mkperiph.py's generator. SPI: one byte
+          in each of the four modes at divider 1 (SCK on uo_out[2], MOSI on
+          uo_out[3], MISO from ui_in[6], which the bench drives at random;
+          each received byte stored to RAM, where lockstep sees it on the
+          QSPI pins), then SPI off. Watchdog: start
           it with TO 0 (2,048 clocks), check EN and TO are locked, kick it in
           time four times, then starve it with a channel running and a
           pattern on the GPIO pins. It resets the chip.
@@ -49,12 +53,14 @@ KEY = 0xA5
 
 WDOG_CTRL, WDOG_KICK, PWM_CTRL, PWM0, PWM1 = 0x24, 0x28, 0x2C, 0x30, 0x34
 GPIO_OUT, GPIO_SEL = 0x00, 0x08
+SPI_CTRL, SPI_DATA = 0x38, 0x3C
 KEEP = 0x30                      # GPIO_SEL bits always set: UART TX and HALT
 PINS = [0, 1, 2, 3, 6, 7]        # where a channel may go (not 4, not 5)
 
 
 def andi(rd, rs1, imm):  return I(OPC_OPIMM, 7, rd, rs1, imm)
 def beq(rs1, rs2, imm):  return B(OPC_BRANCH, 0, rs1, rs2, imm)
+def blt(rs1, rs2, imm):  return B(OPC_BRANCH, 4, rs1, rs2, imm)
 
 
 class Asm:
@@ -121,6 +127,7 @@ def build(seed):
 
     # ---- boot 1 --------------------------------------------------------
     a.save(3, 0, 0xF0, "WDOG_CTRL at power-up: off, TO 15")
+    a.readback(SPI_CTRL, 10, 0x03, "SPI_CTRL at power-up: divider 3, mode 0, not on the pins")
     a.emit(sw(0, RAM, 4 * STAGE_SLOT))
     # 1. two channels, on pins 0 and 1
     a.store_reg(GPIO_OUT, 0x00)
@@ -175,6 +182,22 @@ def build(seed):
         a.store_reg(GPIO_SEL, sel)
         a.wait(40 + wait % 900)
     a.store_reg(PWM_CTRL, 0)
+    # SPI: one byte in each mode; MISO is whatever the bench drives on ui_in[6]
+    a.store_reg(GPIO_OUT, 0x40)                   # a chip select on pin 6, high
+    a.store_reg(GPIO_SEL, KEEP | 0x0C)            # SCK and MOSI pins show their function
+    for mode in range(4):
+        ctrl = 1 | (mode >> 1) << 8 | (mode & 1) << 9 | 1 << 10 | 2 << 12 | 3 << 16 | 6 << 20
+        a.store_reg(SPI_CTRL, ctrl)
+        if mode == 3:
+            a.readback(SPI_CTRL, 11, ctrl, "SPI_CTRL reads back mode 3, divider 1, pins")
+        a.store_reg(GPIO_OUT, 0x00)
+        a.store_reg(SPI_DATA, 0x5A + 0x13 * mode)
+        a.label("spi_wait%d" % mode)
+        a.emit(lw(2, PER, SPI_DATA))
+        a.branch(blt, 2, 0, "spi_wait%d" % mode)  # BUSY is bit 31
+        a.emit(sw(2, RAM, 4 * (20 + mode)))       # the byte read: lockstep sees it go to RAM
+        a.store_reg(GPIO_OUT, 0x40)
+    a.store_reg(SPI_CTRL, 0x03)                   # off the pins
     a.store_reg(GPIO_SEL, 0xFF)
     # watchdog: TO 0, locked, kicked in time, then starved
     a.store_reg(WDOG_CTRL, 0x01)                  # TO 0, EN
