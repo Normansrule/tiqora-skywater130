@@ -123,7 +123,16 @@ module qspi_ctrl #(
     logic [3:0]  dummy_cnt;
     logic        cur_dev, cur_we;
     logic [2:0]  desel_cnt;
+    // Where the open stream is positioned. The register holds the word the
+    // stream last delivered and the +1 is formed from it, alongside the bus
+    // address mux, instead of on the bus address in series with that mux:
+    // the old `next_seq_addr <= addr + 4` put the address mux and a 22-bit
+    // incrementer on one path (from the core's dmem_req flop, the slowest
+    // path but one at the sky130 slow corner, GitHub run 51488535139). Same
+    // value on every clock; syn/qspi_seq_equiv.ys proves it.
+    logic [21:0] stream_word;        // word address the stream last delivered
     logic [23:0] next_seq_addr;      // address the stream is positioned at
+    assign next_seq_addr = {stream_word + 22'd1, 2'b00};
     logic        stream_open;        // flash chip select is low and streaming
     logic [1:0]  wr_start;
     logic [2:0]  wr_bytes;
@@ -200,7 +209,7 @@ module qspi_ctrl #(
             dummy_cnt     <= 4'd0;
             cur_dev       <= 1'b0;
             cur_we        <= 1'b0;
-            next_seq_addr <= 24'hFFFFFF;
+            stream_word   <= 22'h3FFFFE;     // next_seq_addr 0xFFFFFC
             stream_open   <= 1'b0;
             desel_cnt     <= 3'd0;
             rvalid        <= 1'b0;
@@ -305,7 +314,7 @@ module qspi_ctrl #(
                                 rvalid        <= 1'b1;
                                 state         <= Q_IDLE;
                                 stream_open   <= 1'b1;
-                                next_seq_addr <= {addr[23:2], 2'b00} + 24'd4;
+                                stream_word   <= addr[23:2];
                             end else begin
                                 state <= Q_END;
                             end
@@ -322,7 +331,7 @@ module qspi_ctrl #(
                     if (!cur_dev && !cur_we) begin
                         // leave the flash stream open and remember where it is
                         stream_open   <= 1'b1;
-                        next_seq_addr <= {addr[23:2], 2'b00} + 24'd4;
+                        stream_word   <= addr[23:2];
                     end else begin
                         cs_flash_n  <= 1'b1;
                         cs_ram_n    <= 1'b1;

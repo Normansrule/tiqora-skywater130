@@ -610,6 +610,7 @@ equiv:
 	cd .. && yosys -q -s syn/unit_select_equiv.ys > /dev/null && echo "late operand select: proven equivalent"
 	cd .. && yosys -q -s syn/core_adv_equiv.ys > /dev/null && echo "core fetch-address select from a flip-flop: proven equivalent"
 	cd .. && yosys -q -s syn/regfile_read_equiv.ys > /dev/null && echo "register-file read ports with drivers: proven equivalent"
+	cd .. && yosys -q -s syn/qspi_seq_equiv.ys > /dev/null && echo "QSPI stream position from its own register: proven equivalent"
 
 # Formal proofs (syn/formal/): an armed deadline is never missed, a pin never
 # rises without a cause, a pulse is exactly PW wide, in free run the pin rises on

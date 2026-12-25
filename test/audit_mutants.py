@@ -20,7 +20,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 #
 # Not listed, because it is equivalent: keeping qspi_ctrl's stream_open
 # through reset. A stream only continues when the address also equals
-# next_seq_addr, which reset sets to 0xFFFFFF, and the wake-up read that
+# next_seq_addr, which reset sets to 0xFFFFFC (0xFFFFFF before v34), and the wake-up read that
 # follows every reset reopens the stream itself; no test can tell.
 # Likewise the UART's tsh alone (the line shows it only while tbits is
 # non-zero, and a new byte reloads it) or tbits alone (tsh resets to all

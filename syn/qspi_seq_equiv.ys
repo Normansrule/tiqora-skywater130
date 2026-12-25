@@ -1,0 +1,16 @@
+# qspi_seq_equiv.ys: prove qspi_ctrl's stream position change (v34) is exact (k-induction).
+# Before, the controller stored next_seq_addr <= {addr[23:2], 2'b00} + 4: the bus address
+# mux and a 22-bit incrementer on one path. Now it stores the word it delivered and forms
+# the +1 from that register. syn/qspi_seq_ref.sv is the old file. Every output is equal
+# on every clock after reset, and so is the stream position while a stream is open.
+# yosys -s syn/qspi_seq_equiv.ys ; exits non-zero if the property can fail.
+read_verilog -sv src/bus/qspi_ctrl.sv
+read_verilog -sv syn/qspi_seq_ref.sv
+expose qspi_ctrl/stream_open qspi_ctrl/next_seq_addr
+expose qspi_ctrl_ref/stream_open qspi_ctrl_ref/next_seq_addr
+read_verilog -sv syn/qspi_seq_equiv.sv
+hierarchy -top qspi_seq_equiv
+proc; memory; flatten; opt_clean
+# reset in the first clock, then any input sequence. The two controllers' state must
+# match for induction, so their registers are proven pairwise too (all but the position).
+sat -tempinduct -prove ok 1 -prove dut.state ref.state -prove dut.tx ref.tx -prove dut.rx ref.rx -prove dut.nib_cnt ref.nib_cnt -prove dut.dummy_cnt ref.dummy_cnt -prove dut.cur_dev ref.cur_dev -prove dut.cur_we ref.cur_we -prove dut.desel_cnt ref.desel_cnt -prove dut.phase ref.phase -prove dut.wstep ref.wstep -prove dut.w_spi ref.w_spi -prove dut.w_oe ref.w_oe -set-at 1 rst 1 -seq 1 -maxsteps 12 -verify

@@ -32,7 +32,7 @@ muts = [
  ("UART overrun ignores the acknowledge", "../periph/tp_uart.sv", "rx_overrun <= rx_valid && !rx_ack;", "rx_overrun <= rx_valid;"),
  ("QSPI store to flash drives the lines", "../bus/qspi_ctrl.sv", "((state == Q_DATA) && cur_we && cur_dev))", "((state == Q_DATA) && cur_we))"),
  ("QSPI streams a fetch from the wrong address", "../bus/qspi_ctrl.sv", "!dev && !we && (addr == next_seq_addr);", "!dev && !we;"),
- ("QSPI stream position advances by two words", "../bus/qspi_ctrl.sv", "                                next_seq_addr <= {addr[23:2], 2'b00} + 24'd4;", "                                next_seq_addr <= {addr[23:2], 2'b00} + 24'd8;"),
+ ("QSPI stream position advances by two words", "../bus/qspi_ctrl.sv", "                                stream_word   <= addr[23:2];", "                                stream_word   <= addr[23:2] + 22'd1;"),
  ("QSPI flash dummy one clock short", "../bus/qspi_ctrl.sv", "(DUMMY_FLASH[3:0] + {1'b0, rd_latency})", "(DUMMY_FLASH[3:0] - 4'd1 + {1'b0, rd_latency})"),
  ("QSPI half-word write swaps its bytes", "../bus/qspi_ctrl.sv", "2'd2:    wr_payload = {wdata[23:16], wdata[31:24], 16'd0};", "2'd2:    wr_payload = {wdata[31:24], wdata[23:16], 16'd0};"),
  ("QSPI deselect gap ignores CS_HIGH", "../bus/qspi_ctrl.sv", "desel_cnt   <= CS_HIGH[2:0];\n                            state       <= Q_DESEL;", "desel_cnt   <= 3'd0;\n                            state       <= Q_DESEL;"),
