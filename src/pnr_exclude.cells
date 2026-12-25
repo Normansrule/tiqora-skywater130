@@ -87,3 +87,11 @@ sky130_fd_sc_hd__clkbuf_1
 # (src/synth_exclude.cells says why); listed here so the resizer never sizes
 # a dfxtp_2 back down to it.
 sky130_fd_sc_hd__dfxtp_1
+
+# v35 experiment: the resizer used the dlymetal6s* delay cells as wire,
+# fanout and max-cap buffers (about 0.4 ns each at max_ss, several on the
+# slowest paths of v34). Hold repair keeps the dlygate4sd* cells.
+sky130_fd_sc_hd__dlymetal6s2s_1
+sky130_fd_sc_hd__dlymetal6s4s_1
+sky130_fd_sc_hd__dlymetal6s6s_1
+sky130_fd_sc_hd__dlygate4sd3_1
