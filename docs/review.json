@@ -13,7 +13,7 @@
    "image_alt": "Tiqora's routed layout: every metal wire of the chip, from the GDS run",
    "stats": [
     {"big": "3x2", "hue": "pins", "progress": "Tiny Tapeout GDS and pre-flight / Tiny Tapeout pre-flight", "text": "tiles; pre-flight passes"},
-    {"big": "+1.15 ns", "hue": "timing", "progress": "sky130 timing / signoff timing after routing", "text": "setup slack at the slowest corner, after routing"},
+    {"big": "+6.31 ns", "hue": "timing", "progress": "sky130 timing / signoff timing after routing", "text": "setup slack at the slowest corner, after routing"},
     {"big": "37/37", "hue": "compute", "progress": "FPGA simulation / official RISC-V tests (RV32E)", "text": "official RISC-V tests"},
     {"big": "102.49 MHz", "hue": "interface", "progress": "Basys 3 board / bitstream from the open flow", "text": "nextpnr limit of the Basys 3 open-flow bitstream"}
    ]
