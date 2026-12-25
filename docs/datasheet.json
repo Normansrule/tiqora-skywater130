@@ -292,9 +292,9 @@
           ]
         },
         {
-          "text": "Highest clock with setup timing met at the slowest corner (max_ss_100C_1v60): about 53 MHz",
+          "text": "Highest clock with setup timing met at the slowest corner (max_ss_100C_1v60): about 73 MHz",
           "label": "estimate",
-          "basis": "20 ns period minus the +1.15 ns routed setup slack at max_ss_100C_1v60, GitHub run 50600021640, branch v29-slew c09e59f (LibreLane 3.0.14); see Status"
+          "basis": "20 ns period minus the +6.31 ns routed setup slack at max_ss_100C_1v60, GitHub run 51706009478, branch v34-timing b495d97 (LibreLane 3.0.14); see Status"
         }
       ]
     },

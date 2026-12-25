@@ -79,9 +79,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "v31-modes 26f9a69, 2026-12-22",
-            "command": "python3 syn/targets/tapeout.py harden sky130-macro-modes (targets run 51185039384)",
-            "result": "sky130 hard macro with the modes, 460 x 460 µm, 25 ns: 55/55 signoff gates (setup +1.070 ns max_ss_100C_1v60, hold +0.134 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 56.3%) and G7: the routed netlist in lockstep with the TIQORA_MODES RTL on the CPU -> GPU -> TPU -> CPU program, 175 result slots and 46 traps checked, 4/4 netlist mutants caught"
+            "version": "v34-timing b495d97, 2026-12-25",
+            "command": "python3 syn/targets/tapeout.py harden sky130-macro-modes (targets run 51706009406)",
+            "result": "sky130 hard macro with the modes, 460 x 460 µm, 25 ns: 55/55 signoff gates (setup +4.837 ns max_ss_100C_1v60, was +1.070 before the resizer setup margins were raised; hold +0.088 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 56.3%) and G7: the routed netlist in lockstep with the TIQORA_MODES RTL on the CPU -> GPU -> TPU -> CPU program, 175 result slots and 46 traps checked, 4/4 netlist mutants caught"
           }
         }
       ]
@@ -114,9 +114,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "v33-periph-target b3068f5, 2026-12-24",
-            "command": "python3 syn/targets/tapeout.py harden sky130-macro-periph (targets run 51469587577)",
-            "result": "sky130 hard macro with the watchdog, PWM and SPI master, 420 x 420 µm, 25 ns: 55/55 signoff gates (setup +4.101 ns max_ss_100C_1v60, hold +0.156 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 63.3%) and G7: the routed netlist in lockstep with the TIQORA_PERIPH_PLUS RTL on periph_gl.hex (12 result slots, 2 watchdog resets, 72,084 pin values checked by the model), xpulse, isa and wrap; 6/6 netlist mutants caught"
+            "version": "v34-timing b495d97, 2026-12-25",
+            "command": "python3 syn/targets/tapeout.py harden sky130-macro-periph (targets run 51706009406)",
+            "result": "sky130 hard macro with the watchdog, PWM and SPI master, 420 x 420 µm, 25 ns: 55/55 signoff gates (setup +6.649 ns max_ss_100C_1v60, was +4.101 before the resizer setup margins were raised; hold +0.073 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 60.9%) and G7: the routed netlist in lockstep with the TIQORA_PERIPH_PLUS RTL on periph_gl.hex (12 result slots, 2 watchdog resets, 72,084 pin values checked by the model), xpulse, isa and wrap; 6/6 netlist mutants caught"
           }
         }
       ]
@@ -249,9 +249,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "branch v29-slew c09e59f (v29 RTL), 2026-12-20, LibreLane 3.0.14, open_pdks 8afc8346",
-            "command": "GitHub run 50600021640: gds, signoff timing per corner",
-            "result": "setup +7.82 ns typical, +1.37 ns nom_ss, +1.15 ns max_ss (0 violations); hold met (worst +0.085 ns); 0 slew, cap and fanout violations; DRC 0, LVS 0, antenna 0; signoff audit 7/7; precheck and gl_test pass"
+            "version": "branch v34-timing b495d97, 2026-12-25, LibreLane 3.0.14, open_pdks 8afc8346",
+            "command": "GitHub run 51706009478: gds, signoff timing per corner",
+            "result": "setup +9.78 ns typical, +6.54 ns nom_ss, +6.31 ns max_ss (0 violations; v29 +1.15 ns, v32-ttrobust2 +1.441 ns before the setup-margin change); hold met (worst +0.088 ns); 0 slew, cap and fanout violations; DRC 0, LVS 0, antenna 0; signoff audit 7/7; precheck and gl_test pass"
           }
         }
       ]

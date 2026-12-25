@@ -31,7 +31,8 @@ three the top is 64,537 µm², +12,123 µm² (+23.1%) (measured,
 v33-periph-target, 2026-12-23, Yosys 0.33, `bash syn/periph_area.sh`).
 They are in the general builds behind `TIQORA_PERIPH_PLUS`, not in the
 tile, and the `sky130-macro-periph` tape-out target hardens them and signs
-off 55/55 with G7 (rank 2, GitHub targets run 51469587577).
+off 55/55 with G7 (rank 2, GitHub targets run 51469587577; again in
+run 51706009406 on v34-timing with +6.649 ns setup slack).
 
 ## Ranked
 
