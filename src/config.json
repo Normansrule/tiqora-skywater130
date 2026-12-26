@@ -46,7 +46,7 @@
 
   "//": "Hold slack margins. The inflated wire estimate (LAYERS_RC) makes data paths look slower than extraction finds, so signoff hold ends below the post-global-route target. With dfxtp_1 flip-flops a 0.25 ns target stalled at 0.140 ns and the resizer added and removed hold buffers for 400 passes (+6.6% area); where it stopped depended on the runner, and so did the layout (v32-ttrobust runs 51455690329 and 51455772269). With dfxtp_1 excluded (src/synth_exclude.cells) a 0.12 ns target is met in a few passes (+0.1% area) and signoff hold is +0.092 ns (exp-tt2-c runs 51474862586, 51474866040, 51474869025); 0.12 with dfxtp_1 ended at +0.020 ns (run 51474843995).",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.10,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "//": "TP_SKY130_DRIVE: src/tp_drive.sv becomes sky130 buf_4 cells on the register-file read selects and taps (chip build only; simulation, formal and FPGA see wires).",
