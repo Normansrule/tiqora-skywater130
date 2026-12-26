@@ -34,7 +34,7 @@
              "gl": ["test_program_runs_to_halt"], "fpga": ["sim-qualify", "netlist-qualify"], "silicon": ["program"]}},
   {"name": "Timestamped input capture", "hue": "evidence",
    "what": "Pin edges are synchronised, filtered, stamped and queued in order, with overflow reported, never lost silently.",
-   "cells": {"sim": ["unit", "stress", "syncref", "syncdiff", "cocotb:test_capture_event"], "formal": ["sync_capture", "sync_event_fifo"],
+   "cells": {"sim": ["unit", "stress", "syncref", "syncdiff", "filter", "cocotb:test_capture_event"], "formal": ["sync_capture", "sync_event_fifo"],
              "gl": ["test_capture_event"], "fpga": ["sim-qualify", "netlist-qualify"], "silicon": ["capture"]}},
   {"name": "Timebase and time steps", "hue": "timing",
    "what": "A free-running tick counter, fractional rate trim and atomic time steps that neither skip nor repeat a deadline.",

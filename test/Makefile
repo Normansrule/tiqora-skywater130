@@ -78,10 +78,10 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: coverage gcc formal formal-mutants equiv warnings tour modes modes-lint periph periph-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review timebase-pins
+.PHONY: filter coverage gcc formal formal-mutants equiv warnings tour modes modes-lint periph periph-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review timebase-pins
 .PHONY: views views-lockstep views-page views-mutants views-memlat
 
-sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge demoboard printf spi readme latency cpi adjust modes periph tour shared syncref syncdiff docs
+sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge demoboard printf spi readme latency cpi adjust modes periph filter tour shared syncref syncdiff docs
 	@echo ""
 	@echo "all testbenches finished — check for FAILED above"
 
@@ -114,6 +114,17 @@ periph_rand.h: FORCE
 	python3 ../sw/mkperiph.py $(SEED) $@
 periph_flash.elf: pytools periph_rand.h $(PERIPH_SRCS) ../sw/link.ld ../sw/tiqora.h ../sw/tp_io.h ../sw/tp_periph_plus.h
 	$(ZCC) $(CFLAGS_C) -I$(CURDIR) -T ../sw/link.ld -Wl,--gc-sections -o $@ $(PERIPH_SRCS)
+# The capture glitch filter (docs/ROADMAP.md rank 1): on (FILTW = 2) in the
+# general builds, off in the tile; the GPIO input path unfiltered in both.
+filter:
+	@sh iv.sh -g2012 -o tb_filter.vvp -s tb_filter $(RTL) tb_filter.sv
+	vvp -n tb_filter.vvp | tee filter_out.txt; grep -q "FILTER BENCH PASSED" filter_out.txt
+	@sh iv.sh -g2012 -DTIQORA_MODES -o tb_filter.vvp -s tb_filter $(MODES_RTL) tb_filter.sv
+	vvp -n tb_filter.vvp | tee filter_out.txt; grep -q "FILTER BENCH PASSED" filter_out.txt
+	@sh iv.sh -g2012 -DTIQORA_PERIPH_PLUS -o tb_filter.vvp -s tb_filter $(PLUS_RTL) tb_filter.sv
+	vvp -n tb_filter.vvp | tee filter_out.txt; grep -q "FILTER BENCH PASSED" filter_out.txt
+	@rm -f filter_out.txt
+
 periph: periph_flash.hex
 	python3 ../sw/periph_model.py
 	@sh iv.sh -g2012 -DTIQORA_PERIPH_PLUS -o tb_periph.vvp -s tb_periph $(PLUS_RTL) qspi_model.sv tb_periph.sv

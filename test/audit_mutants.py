@@ -235,6 +235,16 @@ MUTANTS = [
     ("periph: SPI wins a pin a PWM channel is routed to",
      "src/periph/tp_periph.sv", "assign pwm_val  = (ch_mask & ch_val) | (~ch_mask & spi_mask & spi_val);",
      "assign pwm_val  = (~spi_mask & ch_mask & ch_val) | (spi_mask & spi_val);", "periph"),
+    # Capture glitch filter (make filter): on in the general builds, off in
+    # the tile, GPIO input unfiltered in both
+    ("filter: the modes build leaves the glitch filter off",
+     "src/tp_soc.sv", "`ifdef TIQORA_MODES\n`define TP_FILTW 2", "`ifdef TIQORA_MODES\n`define TP_FILTW 0", "filter"),
+    ("filter: the peripherals build filters with one sample too few",
+     "src/tp_soc.sv", "`elsif TIQORA_PERIPH_PLUS\n`define TP_FILTW 2", "`elsif TIQORA_PERIPH_PLUS\n`define TP_FILTW 1", "filter"),
+    ("filter: the tile turns the filter on",
+     "src/tp_soc.sv", "`else\n`define TP_FILTW 0", "`else\n`define TP_FILTW 2", "filter"),
+    ("filter: GPIO input reads the filtered level in the general builds",
+     "src/tp_soc.sv", "                pin_sync <= pin_s0;", "                pin_sync <= sync_status[23:16];", "filter"),
     ("gl: the timebase skips one tick (checked from the pins alone)",
      "src/sync/sync_timebase.sv", "now <= adj_we ? now_adj : now_step;",
      "now <= adj_we ? now_adj : (now == 32'd500 ? now + 32'd2 : now_step);", "timebase-pins"),

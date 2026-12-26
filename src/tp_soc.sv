@@ -30,6 +30,20 @@
 //   3    OVF   event queue overflowed 7    HEARTBEAT, ~3 Hz at 50 MHz
 `default_nettype none
 
+// Capture glitch filter (docs/ROADMAP.md rank 1): the general builds, which
+// define TIQORA_MODES or TIQORA_PERIPH_PLUS, take FILTW = 2, so an input
+// edge counts only after 3 equal samples (pulses under 3 clocks are
+// ignored) and capture latency grows by 2 clocks, still constant. The Tiny
+// Tapeout tile keeps 0: without either define the parameter list compiles
+// to the same tokens as before (syn/tile_identity.sh).
+`ifdef TIQORA_MODES
+`define TP_FILTW 2
+`elsif TIQORA_PERIPH_PLUS
+`define TP_FILTW 2
+`else
+`define TP_FILTW 0
+`endif
+
 module tp_soc
 #(
     parameter logic [31:0] RESET_PC = 32'h0000_0000,
@@ -38,7 +52,7 @@ module tp_soc
     parameter int          DEPTH    = 2,
     parameter int          PTRW     = 1,
     parameter int          FRACW    = 24,
-    parameter int          FILTW    = 0,
+    parameter int          FILTW    = `TP_FILTW,
     // The timing unit also has a memory-mapped register port, which the
     // serial build (no CPU) needs. Here every timing operation is one Xpulse
     // instruction, so the port is left unconnected and synthesis removes the
@@ -254,8 +268,27 @@ module tp_soc
 
     // The capture unit already synchronizes every input pin; GPIO_IN and the
     // UART receiver reuse those flip-flops instead of adding their own.
+    // With the glitch filter on (FILTW > 0, general builds) the capture
+    // unit's level is filtered and FILTW + 1 clocks later, so GPIO_IN, the
+    // UART receiver and the SPI master's MISO get their own two-flop
+    // synchronizer instead: their timing stays as without the filter, and
+    // only edge capture is filtered.
     logic [7:0] pin_sync;
-    assign pin_sync = sync_status[23:16];
+    generate if (FILTW == 0) begin : g_pin_shared
+        assign pin_sync = sync_status[23:16];
+    end else begin : g_pin_own
+        logic [7:0] pin_s0;
+        wire _unused_level = &{1'b0, sync_status[23:16], 1'b0};  // STAT shows it
+        always_ff @(posedge clk) begin
+            if (rst) begin
+                pin_s0   <= '0;
+                pin_sync <= '0;
+            end else begin
+                pin_s0   <= ui;
+                pin_sync <= pin_s0;
+            end
+        end
+    end endgenerate
 
     logic [7:0] gpio_out, gpio_sel;
     logic       uart_tx;
@@ -293,4 +326,5 @@ module tp_soc
                          sync_head, 1'b0};
 endmodule : tp_soc
 `undef TP_RST_CORE
+`undef TP_FILTW
 `undef TP_BOOT_PIN
