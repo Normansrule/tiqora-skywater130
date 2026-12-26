@@ -270,9 +270,16 @@ module tp_ncore #(
     // ------------------------------------------------------------------
     logic [3:0] rs1_n, rs2_n, rf_wd;
     logic       rf_we;
+    // Read selects, one-hot, decoded from the instruction as it is loaded
+    // into ir (so sela_q always equals the decode of ir[18:15], and selb_q
+    // of ir[23:20]): the decoder is off the register-file read path.
+    logic [15:1] sela_q, selb_q;
+    function automatic logic [15:1] reg_sel(input logic [3:0] r);
+        for (int i = 1; i < 16; i++) reg_sel[i] = (r == i[3:0]);
+    endfunction
     tp_nregfile u_rf (
         .clk(clk),
-        .ra (ir[18:15]), .rb(ir[23:20]),
+        .sela(sela_q),   .selb(selb_q),
         .qa (rs1_n),     .qb(rs2_n),
         .we (rf_we),     .wa(ir[10:7]), .wd(rf_wd)
     );
@@ -504,6 +511,8 @@ module tp_ncore #(
             illegal_q <= 1'b0;
             redirect_q <= 1'b0;
             ir        <= 32'h0000_0013;           // NOP until the first fetch
+            sela_q    <= '0;                      // its rs1 and rs2 are x0
+            selb_q    <= '0;
         end else begin
             // carries and the equality chain advance during every pass
             if (in_pass) begin
@@ -518,6 +527,8 @@ module tp_ncore #(
                     redirect_q <= 1'b0;
                 end else if (imem_rvalid) begin
                     ir     <= imem_rdata;
+                    sela_q <= reg_sel(imem_rdata[18:15]);
+                    selb_q <= reg_sel(imem_rdata[23:20]);
                     second <= 1'b0;
                     state  <= (phase == 3'd7) ? S_PASS : S_ALIGN;
                 end

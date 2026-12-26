@@ -35,8 +35,12 @@
 
 module tp_nregfile (
     input  wire  logic       clk,
-    input  wire  logic [3:0] ra,      // read port A: register number
-    input  wire  logic [3:0] rb,      // read port B
+    // read ports A and B: one select line per register x1..x15, at most one
+    // set (none set reads x0). The core keeps them in flip-flops, decoded
+    // when the instruction arrives, so no decoder sits between the
+    // instruction register and the read multiplexers.
+    input  wire  logic [15:1] sela,
+    input  wire  logic [15:1] selb,
     output logic       [3:0] qa,      // nibble `phase` of register ra
     output logic       [3:0] qb,
     input  wire  logic       we,      // write nibble `phase` of register wa
@@ -54,13 +58,11 @@ module tp_nregfile (
     // the selected nibbles. The select lines and the 15 nibble taps each reach
     // all over the register array, so on the chip build they go through
     // tp_drive (a buf_4 per bit; a plain wire in simulation, formal and FPGA).
-    logic [15:1] sela, selb, sela_d, selb_d;
+    logic [15:1] sela_d, selb_d;
     logic [59:0] tap, tap_d;          // nibble [3:0] of x1..x15, x1 lowest
 
     always_comb begin
         for (int i = 1; i < 16; i++) begin
-            sela[i] = (ra == i[3:0]);
-            selb[i] = (rb == i[3:0]);
             tap[4*(i-1) +: 4] = r[i][3:0];
         end
     end
