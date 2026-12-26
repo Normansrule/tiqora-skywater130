@@ -78,7 +78,7 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: filter coverage gcc formal formal-mutants equiv warnings tour modes modes-lint periph periph-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review timebase-pins
+.PHONY: filter-tile filter-modes filter-periph filter coverage gcc formal formal-mutants equiv warnings tour modes modes-lint periph periph-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review timebase-pins
 .PHONY: views views-lockstep views-page views-mutants views-memlat
 
 sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge demoboard printf spi readme latency cpi adjust modes periph filter tour shared syncref syncdiff docs
@@ -116,14 +116,19 @@ periph_flash.elf: pytools periph_rand.h $(PERIPH_SRCS) ../sw/link.ld ../sw/tiqor
 	$(ZCC) $(CFLAGS_C) -I$(CURDIR) -T ../sw/link.ld -Wl,--gc-sections -o $@ $(PERIPH_SRCS)
 # The capture glitch filter (docs/ROADMAP.md rank 1): on (FILTW = 2) in the
 # general builds, off in the tile; the GPIO input path unfiltered in both.
-filter:
-	@sh iv.sh -g2012 -o tb_filter.vvp -s tb_filter $(RTL) tb_filter.sv
-	vvp -n tb_filter.vvp | tee filter_out.txt; grep -q "FILTER BENCH PASSED" filter_out.txt
-	@sh iv.sh -g2012 -DTIQORA_MODES -o tb_filter.vvp -s tb_filter $(MODES_RTL) tb_filter.sv
-	vvp -n tb_filter.vvp | tee filter_out.txt; grep -q "FILTER BENCH PASSED" filter_out.txt
-	@sh iv.sh -g2012 -DTIQORA_PERIPH_PLUS -o tb_filter.vvp -s tb_filter $(PLUS_RTL) tb_filter.sv
-	vvp -n tb_filter.vvp | tee filter_out.txt; grep -q "FILTER BENCH PASSED" filter_out.txt
-	@rm -f filter_out.txt
+filter: filter-tile filter-modes filter-periph
+
+filter-tile:
+	@sh iv.sh -g2012 -o tb_filter_tile.vvp -s tb_filter $(RTL) tb_filter.sv
+	sh vv.sh -n tb_filter_tile.vvp
+
+filter-modes:
+	@sh iv.sh -g2012 -DTIQORA_MODES -o tb_filter_modes.vvp -s tb_filter $(MODES_RTL) tb_filter.sv
+	sh vv.sh -n tb_filter_modes.vvp
+
+filter-periph:
+	@sh iv.sh -g2012 -DTIQORA_PERIPH_PLUS -o tb_filter_periph.vvp -s tb_filter $(PLUS_RTL) tb_filter.sv
+	sh vv.sh -n tb_filter_periph.vvp
 
 periph: periph_flash.hex
 	python3 ../sw/periph_model.py
@@ -670,7 +675,7 @@ syncdiff: prog mcu_flash.hex
 # totals (Verilator 5.020, 2026-11-26): a change that stops a bench reaching
 # code fails here. Lines left unrun are listed in coverage_report.txt and
 # explained in docs/TESTING.md.
-COV_BENCHES = unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency adjust modes tour
+COV_BENCHES = unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency adjust modes filter-tile filter-modes tour
 coverage:
 	python3 coverage.py --min-line 99.0 --min-toggle 83.5 $(COV_BENCHES)
 

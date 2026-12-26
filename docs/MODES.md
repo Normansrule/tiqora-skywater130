@@ -61,9 +61,11 @@ without it. That is the reason it is kept out of the tile. The full sky130
 chip has been through layout as its own hard macro, `sky130-macro-modes`
 (targets/README.md): 460 × 460 µm at 25 ns, 55/55 signoff gates and the
 routed netlist in lockstep with this build's RTL on `test/modes.hex`, every
-result slot and trap checked; worst setup slack +4.837 ns at max_ss_100C_1v60
-(measured, targets run 51706009406 on v34-timing b495d97; +1.070 ns in
-targets run 51185039384 before the setup-margin change). Most of the
+result slot and trap checked; worst setup slack +6.250 ns at max_ss_100C_1v60,
+utilisation 58.2%, with the capture glitch filter on (measured, targets run 51986057928
+on v36-filter); +4.837 ns without the filter (targets run 51706009406 on
+v34-timing b495d97); +1.070 ns in targets run 51185039384 before the
+setup-margin change). Most of the
 added area is the eight 8×8 multipliers (four in `PMUL.B`, four in `TMAC`).
 
 ## From C

@@ -66,7 +66,7 @@ module tb_filter;
             if (dut.u_soc.pin_sync[1] === 1'b1) lat = k;
         end
         chk(lat == 2, $sformatf("GPIO input follows the pin after %0d clocks (want 2)", lat));
-        if (errors == 0) $display("FILTER BENCH PASSED (FILTW = %0d)", WANT_FILTW);
+        if (errors == 0) $display("FILTER BENCH (FILTW = %0d) PASSED", WANT_FILTW);
         else             $display("FILTER BENCH FAILED: %0d", errors);
         $finish;
     end
