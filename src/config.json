@@ -30,8 +30,8 @@
   "RUN_POST_GRT_DESIGN_REPAIR": 1,
   "RUN_POST_GRT_RESIZER_TIMING": 1,
   "//": "Setup slack margins (v34, 2026-12-25). The resizer repairs setup only up to this margin and then stops; hold repair also leaves alone any path with less setup slack than it. At 1.0 / 0.5 it stopped at +1.05 ns before routing and signed off at +1.441 ns (max_ss), with about 7 ns of delay cells used as wire buffers on the slowest path (run 51690200004). Measured max_ss setup at signoff, all 7/7: 3.0 / 2.0 +3.032 (51690217403), 5.0 / 4.0 +4.645 (51690224892), 8.0 / 6.0 +6.310 twice (51693551866 attempts 1 and 2), 12.0 / 10.0 +6.132 with utilisation 69.3% -> 73.2% (51693556373). 8.0 / 6.0 costs +1.0 point of utilisation (70.3%). The typical corner is set by the rst_n pin to an output pin, so it stays about +8.4 ns.",
-  "PL_RESIZER_SETUP_SLACK_MARGIN": 8.0,
-  "GRT_RESIZER_SETUP_SLACK_MARGIN": 6.0,
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 10.0,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 7.0,
 
   "//": "SYNTH_EXCLUDED_CELL_FILE - cells synthesis may not use. synth_exclude.cells is the PDK default minus its ban on drive-strength-1 cells, plus the dfxtp_1 flip-flop (see the file).",
   "//": "Tiqora: with this list the flow's synthesis measures 48,763 um^2 instead of 59,797 um^2 and global placement at 2x2 uses 76.6% of the free core instead of 97.7% (LibreLane 3.0.14, measured locally 2026-10-25).",
