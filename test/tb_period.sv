@@ -42,15 +42,31 @@ module tb_period;
         else begin $display("  FAIL  %s", msg); errors = errors + 1; end
     endtask
 
-    // one Xpulse operation into the timing unit, for one clock
+    // one Xpulse operation into the timing unit, for one clock. Icarus
+    // forces the unit's input ports to live bench registers; Verilator
+    // cannot force a module input, so there the core's own registers
+    // behind those ports (mar, mdr, f3, f7) are forced with each
+    // operation's values
     reg        x_valid = 0;
     reg [2:0]  x_op = 0;
     reg [6:0]  x_sub = 0;
     reg [31:0] x_rs1 = 0, x_rs2 = 0;
-    task automatic xp(input logic [2:0] op, input logic [6:0] sub,
+    task xp(input logic [2:0] op, input logic [6:0] sub,
                       input logic [31:0] rs1, input logic [31:0] rs2);
-        @(negedge clk); x_valid = 1; x_op = op; x_sub = sub; x_rs1 = rs1; x_rs2 = rs2;
-        @(negedge clk); x_valid = 0;
+        @(negedge clk);
+        x_valid = 1; x_op = op; x_sub = sub; x_rs1 = rs1; x_rs2 = rs2;
+`ifdef VERILATOR
+        force dut.u_soc.g_cpu.u_core.t_op    = op;
+        force dut.u_soc.g_cpu.u_core.t_sub   = sub;
+        force dut.u_soc.g_cpu.u_core.mar     = rs1;
+        force dut.u_soc.g_cpu.u_core.mdr     = rs2;
+        force dut.u_soc.g_cpu.u_core.t_valid = 1'b1;
+`endif
+        @(negedge clk);
+        x_valid = 0;
+`ifdef VERILATOR
+        force dut.u_soc.g_cpu.u_core.t_valid = 1'b0;
+`endif
     endtask
 
     // rising edges of the two trigger outputs, stamped with the timebase
@@ -63,7 +79,9 @@ module tb_period;
     integer tf = 0;
     string tname;
     initial if ($value$plusargs("TRACE=%s", tname)) tf = $fopen(tname, "w");
-    always @(posedge clk) begin
+    // sampled mid-cycle, after every register has settled: race-free in
+    // both Icarus and Verilator
+    always @(negedge clk) begin
         if (trig[0] && !trig_q[0]) begin
             edges0.push_back(now);
             if (tf != 0) $fdisplay(tf, "ch 0 rise %0d armed %0b late %0b", now, arm[0], late);
@@ -72,7 +90,7 @@ module tb_period;
             edges1.push_back(now);
             if (tf != 0) $fdisplay(tf, "ch 1 rise %0d armed %0b late %0b", now, arm[1], late);
         end
-        trig_q <= trig;
+        trig_q = trig;
     end
 
     // the core's decoder, on an instruction placed in its ir
@@ -82,6 +100,8 @@ module tb_period;
 
     integer k;
     logic [31:0] t0;
+    string msg;
+    integer k1;
     initial begin
         repeat (4) @(negedge clk);
         rst_n = 1;
@@ -89,15 +109,22 @@ module tb_period;
         // the core keeps running from an empty flash; hold its ir and drive
         // the unit's instruction port from the bench from here on
         force dut.u_soc.g_cpu.u_core.ir = enc_tper(5'd1, 5'd2);
-        #1 chk(dut.u_soc.g_cpu.u_core.legal == PER,
-               PER ? "TPER x1, x2 decodes as legal" : "TPER traps as illegal on the tile");
+        // (a string from ?: prints empty in Icarus, so pick it with an if)
+        if (PER) msg = "TPER x1, x2 decodes as legal";
+        else     msg = "TPER traps as illegal on the tile";
+        #1 chk(dut.u_soc.g_cpu.u_core.legal == PER, msg);
         force dut.u_soc.g_cpu.u_core.ir = enc_tper(5'd1, 5'd16);
         #1 chk(dut.u_soc.g_cpu.u_core.legal == 1'b0, "TPER with rs2 = x16 (not in RV32E) is illegal");
+        release dut.u_soc.g_cpu.u_core.ir;
+`ifdef VERILATOR
+        force dut.u_soc.g_cpu.u_core.t_valid = 1'b0;
+`else
         force dut.u_soc.u_sync.t_valid = x_valid;
         force dut.u_soc.u_sync.t_op    = x_op;
         force dut.u_soc.u_sync.t_sub   = x_sub;
         force dut.u_soc.u_sync.t_rs1   = x_rs1;
         force dut.u_soc.u_sync.t_rs2   = x_rs2;
+`endif
 
         xp(F3_CTL, SUB_PW, 32'd4, 0);                  // 4-tick pulses
         xp(F3_CTL, SUB_PER, 32'd50, 32'd0);            // channel 0: every 50 ticks
@@ -136,8 +163,30 @@ module tb_period;
             chk(edges0.size() == k + 3 && edges0[k+1] == t0 + 40 && edges0[k+2] == t0 + 80,
                 "the next ones land on the deadline + 40 and + 80, not on the late firing + 40");
             chk(late == 1'b1, "LATE records the late firing");
+            // (the trace, and so the picture, ends here)
+            if (tf != 0) begin $fclose(tf); tf = 0; end
+            // a TPER write replaces the whole period: all ones, then 0,
+            // leaves a one-shot channel (written while both are disarmed)
+            xp(F3_CTL, SUB_PER, 32'd0, 32'd0);
+            xp(F3_CTL, SUB_PER, 32'd0, 32'd1);
+            k = 0;
+            while (arm != 2'b00 && k < 2000) begin @(negedge clk); k = k + 1; end
+            chk(arm == 2'b00, "TPER 0 on both channels: both disarm after their next firing");
+            xp(F3_CTL, SUB_PER, 32'hFFFF_FFFF, 32'd0);
+            xp(F3_CTL, SUB_PER, 32'hFFFF_FFFF, 32'd1);
+            xp(F3_CTL, SUB_PER, 32'd0, 32'd0);
+            xp(F3_CTL, SUB_PER, 32'd0, 32'd1);
+            t0 = now + 32'd30;
+            k = edges0.size();
+            k1 = edges1.size();
+            xp(F3_ARM, 0, t0, 32'd0);
+            xp(F3_ARM, 0, t0 + 32'd10, 32'd1);
+            wait (now == t0 + 32'd60);
+            @(negedge clk);
+            chk(edges0.size() == k + 1 && edges1.size() == k1 + 1 && arm == 2'b00,
+                "a period of all ones overwritten by 0: each channel fires once and disarms");
         end else begin
-            chk(edges0.size() == 1 && edges0[0] == t0, "tile: channel 0 fires once, at T");
+            chk(edges0.size() == 1 && edges0[0] == t0, $sformatf("tile: channel 0 fires once, at T (%0d firings, first at T+%0d)", edges0.size(), edges0.size() ? edges0[0] - t0 : 32'd0));
             chk(edges1.size() == 1 && edges1[0] == t0 + 20, "tile: channel 1 fires once, at T+20");
             chk(arm == 2'b00, "tile: both channels disarm after firing");
         end

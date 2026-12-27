@@ -274,6 +274,8 @@ MUTANTS = [
      "src/sync/sync_compare.sv", "                    if (period[i] != 32'd0)\n", "                    if (1'b0)\n", "period"),
     ("period: TPER writes every channel's period",
      "src/sync/sync_compare.sv", "else if (per_we && (per_sel == i[1:0]))    period[i] <= per_in;", "else if (per_we)    period[i] <= per_in;", "period"),
+    ("period: a TPER write keeps the old period's bits",
+     "src/sync/sync_compare.sv", "else if (per_we && (per_sel == i[1:0]))    period[i] <= per_in;", "else if (per_we && (per_sel == i[1:0]))    period[i] <= per_in | period[i];", "period"),
     ("period: the decoder traps TPER in the peripherals build",
      "src/core/tp_ncore.sv", "                             (f7 == tp_pkg::TCTL_CFG) || (f7 == tp_pkg::TCTL_PW) ||\n                             (f7 == tp_pkg::TCTL_PER);\n`else", "                             (f7 == tp_pkg::TCTL_CFG) || (f7 == tp_pkg::TCTL_PW);\n`else", "period"),
     ("period: TPER's rs2 is not checked for x16 and up",
