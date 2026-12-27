@@ -3,15 +3,15 @@
  "edge": 7,
  "gap": 312,
  "lines": {
-  "add": 300,
-  "carry": 510,
-  "cin": 299,
-  "phase": 498,
-  "rf": 276,
-  "sub": 291,
-  "wd": 347,
-  "we": 345,
-  "xor": 298
+  "add": 318,
+  "carry": 528,
+  "cin": 317,
+  "phase": 516,
+  "rf": 294,
+  "sub": 309,
+  "wd": 365,
+  "we": 363,
+  "xor": 316
  },
  "parts": {
   "add": "the 4-bit adder",

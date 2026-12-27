@@ -191,6 +191,7 @@ module tp_ncore #(
                                   f3 == tp_pkg::TF3_STAT)) ||
                       is_gpu || (is_tpu && (f3 == tp_pkg::UF3_MAC || f3 == tp_pkg::UF3_SET));
     assign uses_rs2 = is_br || is_st || is_op || (is_xp && f3 == tp_pkg::TF3_ARM) ||
+                      (is_xp && f3 == tp_pkg::TF3_CTL && f7 == tp_pkg::TCTL_PER) ||
                       is_gpu || (is_tpu && f3 == tp_pkg::UF3_MAC);
 `else
     assign uses_rd  = is_lui || is_auipc || is_jal || is_jalr || is_ld || is_alu ||
@@ -199,7 +200,12 @@ module tp_ncore #(
     assign uses_rs1 = is_jalr || is_br || is_ld || is_st || is_alu ||
                       (is_xp && !(f3 == tp_pkg::TF3_TIME || f3 == tp_pkg::TF3_POP ||
                                   f3 == tp_pkg::TF3_STAT));
+`ifdef TIQORA_PERIPH_PLUS
+    assign uses_rs2 = is_br || is_st || is_op || (is_xp && f3 == tp_pkg::TF3_ARM) ||
+                      (is_xp && f3 == tp_pkg::TF3_CTL && f7 == tp_pkg::TCTL_PER);
+`else
     assign uses_rs2 = is_br || is_st || is_op || (is_xp && f3 == tp_pkg::TF3_ARM);
+`endif
 `endif
 
     logic legal;
@@ -217,9 +223,21 @@ module tp_ncore #(
             is_op:   legal = (f7 == 7'h00) ||
                              (f7 == 7'h20 && (f3 == 3'b000 || f3 == 3'b101));
             is_sys:  legal = (f3 == 3'b000);          // ECALL / EBREAK
+`ifdef TIQORA_MODES
+            is_xp:   legal = (f3 != tp_pkg::TF3_CTL) ||
+                             (f7 == tp_pkg::TCTL_ADJ) || (f7 == tp_pkg::TCTL_RATE) ||
+                             (f7 == tp_pkg::TCTL_CFG) || (f7 == tp_pkg::TCTL_PW) ||
+                             (f7 == tp_pkg::TCTL_PER);
+`elsif TIQORA_PERIPH_PLUS
+            is_xp:   legal = (f3 != tp_pkg::TF3_CTL) ||
+                             (f7 == tp_pkg::TCTL_ADJ) || (f7 == tp_pkg::TCTL_RATE) ||
+                             (f7 == tp_pkg::TCTL_CFG) || (f7 == tp_pkg::TCTL_PW) ||
+                             (f7 == tp_pkg::TCTL_PER);
+`else
             is_xp:   legal = (f3 != tp_pkg::TF3_CTL) ||
                              (f7 == tp_pkg::TCTL_ADJ) || (f7 == tp_pkg::TCTL_RATE) ||
                              (f7 == tp_pkg::TCTL_CFG) || (f7 == tp_pkg::TCTL_PW);
+`endif
             default: legal = 1'b0;
         endcase
 `ifdef TIQORA_MODES

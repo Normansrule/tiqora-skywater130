@@ -78,10 +78,10 @@ TOPLEVEL = tb
 COCOTB_TEST_MODULES = test
 
 # --- pure Verilog, no cocotb ------------------------------------------
-.PHONY: uartq uartq-tile uartq-modes uartq-periph filter-tile filter-modes filter-periph filter coverage gcc formal formal-mutants equiv warnings tour modes modes-lint periph periph-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review timebase-pins
+.PHONY: period period-tile period-modes period-periph uartq uartq-tile uartq-modes uartq-periph filter-tile filter-modes filter-periph filter coverage gcc formal formal-mutants equiv warnings tour modes modes-lint periph periph-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review timebase-pins
 .PHONY: views views-lockstep views-page views-mutants views-memlat
 
-sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge demoboard printf spi readme latency cpi adjust modes periph filter uartq tour shared syncref syncdiff docs
+sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge demoboard printf spi readme latency cpi adjust modes periph filter uartq period tour shared syncref syncdiff docs
 	@echo ""
 	@echo "all testbenches finished — check for FAILED above"
 
@@ -116,6 +116,21 @@ periph_flash.elf: pytools periph_rand.h $(PERIPH_SRCS) ../sw/link.ld ../sw/tiqor
 	$(ZCC) $(CFLAGS_C) -I$(CURDIR) -T ../sw/link.ld -Wl,--gc-sections -o $@ $(PERIPH_SRCS)
 # The capture glitch filter (docs/ROADMAP.md rank 1): on (FILTW = 2) in the
 # general builds, off in the tile; the GPIO input path unfiltered in both.
+period: period-tile period-modes period-periph
+
+period-tile:
+	@sh iv.sh -g2012 -o tb_period_tile.vvp -s tb_period $(RTL) tb_period.sv
+	sh vv.sh -n tb_period_tile.vvp
+
+period-modes:
+	@sh iv.sh -g2012 -DTIQORA_MODES -o tb_period_modes.vvp -s tb_period $(MODES_RTL) tb_period.sv
+	sh vv.sh -n tb_period_modes.vvp
+
+period-periph:
+	@sh iv.sh -g2012 -DTIQORA_PERIPH_PLUS -o tb_period_periph.vvp -s tb_period $(PLUS_RTL) tb_period.sv
+	sh vv.sh -n tb_period_periph.vvp +TRACE=period_trace.txt
+	cmp period_trace.txt ../docs/images/period_trace.txt || { echo "*** the period trace moved: cp test/period_trace.txt docs/images/ and run python3 docs/tools/period_wave.py"; exit 1; }
+
 uartq: uartq-tile uartq-modes uartq-periph
 
 uartq-tile:
@@ -544,6 +559,8 @@ docs:
 	cd .. && python3 docs/tools/uart_queue.py --mutants
 	cd .. && python3 docs/tools/filter_wave.py --check
 	cd .. && python3 docs/tools/filter_wave.py --mutants
+	cd .. && python3 docs/tools/period_wave.py --check
+	cd .. && python3 docs/tools/period_wave.py --mutants
 	cd .. && python3 docs/tools/spectrum.py --check
 	cd .. && python3 docs/tools/hero.py --check
 	cd .. && python3 docs/tools/hero.py --mutants
@@ -696,7 +713,7 @@ syncdiff: prog mcu_flash.hex
 # totals (Verilator 5.020, 2026-11-26): a change that stops a bench reaching
 # code fails here. Lines left unrun are listed in coverage_report.txt and
 # explained in docs/TESTING.md.
-COV_BENCHES = unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency adjust modes filter-tile filter-modes uartq-tile uartq-modes tour
+COV_BENCHES = unit soc isa stress wrap unmapped xpulse boot wake c mcu reset bridge printf spi readme latency adjust modes filter-tile filter-modes uartq-tile uartq-modes period-tile period-modes tour
 coverage:
 	python3 coverage.py --min-line 99.0 --min-toggle 83.5 $(COV_BENCHES)
 

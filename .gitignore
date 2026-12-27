@@ -80,3 +80,4 @@ test/periph_gl_expect.txt
 test/periph_gl_trace.txt
 test/uartq_trace.txt
 test/filter_trace_*.txt
+test/period_trace.txt

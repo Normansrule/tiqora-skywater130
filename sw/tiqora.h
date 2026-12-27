@@ -104,6 +104,17 @@ static inline void tp_pw(uint32_t ticks) {
                       :: "r"(ticks), "i"(TP_OPC));
 }
 
+// Give trigger channel `ch` a period in ticks: after each firing it re-arms
+// itself `period` ticks after the deadline that fired (not after the late
+// firing, if one was late), with no software per pulse. 0 makes it one-shot
+// again from its next firing. Arm the first deadline with tp_arm().
+// General builds only (modes, peripherals, their macros, Basys 3): the Tiny
+// Tapeout tile traps TPER as an illegal instruction.
+static inline void tp_period(uint32_t period, uint32_t ch) {
+    __asm__ volatile (".insn r %2, 7, 4, x0, %0, %1"
+                      :: "r"(period), "r"(ch), "i"(TP_OPC));
+}
+
 // ---- event word helpers ----------------------------------------------
 
 #define TP_EVT_IS_SOFTWARE(e) (((e) >> 31) & 1u)

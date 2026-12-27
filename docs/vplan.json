@@ -30,7 +30,7 @@
              "gl": ["test_program_runs_to_halt"], "fpga": ["netlist", "netlist-qualify"], "silicon": ["program"]}},
   {"name": "Triggers on the exact tick", "hue": "timing",
    "what": "A deadline drives its pin on the tick it names: early, late, across the wrap, under time steps, as pulse trains.",
-   "cells": {"sim": ["soc", "latency", "adjust", "wrap", "apps", "cocotb:test_program_runs_to_halt"], "formal": ["sync_compare", "equiv:compare", "equiv:unit_select"],
+   "cells": {"sim": ["soc", "latency", "adjust", "wrap", "apps", "period", "cocotb:test_program_runs_to_halt"], "formal": ["sync_compare", "equiv:compare", "equiv:unit_select"],
              "gl": ["test_program_runs_to_halt"], "fpga": ["sim-qualify", "netlist-qualify"], "silicon": ["program"]}},
   {"name": "Timestamped input capture", "hue": "evidence",
    "what": "Pin edges are synchronised, filtered, stamped and queued in order, with overflow reported, never lost silently.",

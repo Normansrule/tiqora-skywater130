@@ -70,6 +70,13 @@ package tp_pkg;
     localparam logic [6:0] TCTL_RATE = 7'd1;    // TRATE rs1 — fractional rate
     localparam logic [6:0] TCTL_CFG  = 7'd2;    // TCFG  rs1 — capture config
     localparam logic [6:0] TCTL_PW   = 7'd3;    // TPW   rs1 — trigger pulse width
+    // TPER rs1, rs2 — period of channel rs2, general builds only (the tile
+    // traps it as illegal, so it is not even declared there)
+`ifdef TIQORA_MODES
+    localparam logic [6:0] TCTL_PER  = 7'd4;
+`elsif TIQORA_PERIPH_PLUS
+    localparam logic [6:0] TCTL_PER  = 7'd4;
+`endif
 
     // ---------------------------------------------------------------
     // No datapath control encodings live here any more. The 32-bit core
