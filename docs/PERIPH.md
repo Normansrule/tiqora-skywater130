@@ -19,11 +19,13 @@ The tape-out target that builds them is `sky130-macro-periph`
 ([targets/README.md](../targets/README.md)): the plain-pin sky130 macro
 with the define, run at gate level in lockstep with the RTL on a watchdog,
 PWM and SPI program (G7). It is hardened and signed off: 420 × 420 µm at
-25 ns, 55/55 signoff gates (worst setup slack +6.042 ns at max_ss_100C_1v60,
-worst hold slack +0.083 ns at min_ff_n40C_1v95, DRC, LVS and antenna 0,
-placed utilisation 63.2%) and G7 with 6/6 netlist mutants caught, all with
-the capture glitch filter and the UART receive queue (measured, LibreLane
-3.0.14, GitHub targets run 52079726827 on v37-uartfifo, 2026-12-27; +6.655 ns and
+25 ns, 55/55 signoff gates (worst setup slack +7.515 ns at max_ss_100C_1v60,
+worst hold slack +0.086 ns at min_ff_n40C_1v95, DRC, LVS and antenna 0,
+placed utilisation 67.0%) and G7 with 6/6 netlist mutants caught, all with
+the capture glitch filter, the UART receive queue and periodic deadlines
+(measured, LibreLane 3.0.14, GitHub targets run 52102080641 on v39-period,
+2026-12-27; +6.042 ns and 63.2% without periodic deadlines, targets run
+52079726827 on v37-uartfifo; +6.655 ns and
 62.2% with the filter alone, targets run 51986057928; +6.649 ns and 60.9%
 with neither, targets run 51706009406 at v34-timing b495d97; before the resizer setup margins were raised it was +4.101 ns,
 targets run 51469587577 at b3068f5).
@@ -206,7 +208,7 @@ off 55/55 with G7.
 | Tiny Tapeout top, define on, with the SPI master | 7,613 | 1,488 | 64,537 µm², 56.2% of the 3x2 tile (+23.1%) | measured (v33-periph-target, `PLUS=1 bash syn/area_sky130.sh`) |
 | with the modes too | 10,285 | 1,522 | 83,185 µm² (modes alone: 70,902) | measured (v33-periph-target, `MODES=1 PLUS=1 bash syn/area_sky130.sh`) |
 | the `sky130-macro-periph` macro (all three) | 9,615 | 1,488 | 67,614 µm², 38.3% of its 420 × 420 µm die | measured (v33-periph-target, Yosys 0.33, `python3 syn/targets/tapeout.py synth sky130-macro-periph`; LibreLane's synthesis adds the Tiny Tapeout drive buffers) |
-| the same macro placed and routed | 12,760 standard cells (LibreLane metric `design__instance__count__stdcell`) | — | 102,615 µm² of standard cells (LibreLane metric `design__instance__area__stdcell`), 63.2% placed utilisation | measured (LibreLane 3.0.14, targets run 51706009406, v34-timing b495d97; 102,874 µm² and 63.3% at b3068f5, run 51469587577) |
+| the same macro placed and routed | 13,691 standard cells (LibreLane metric `design__instance__count__stdcell`) | — | 108,761 µm² of standard cells (LibreLane metric `design__instance__area__stdcell`), 67.0% placed utilisation | measured (LibreLane 3.0.14, targets run 52102080641, v39-period 0aa20fb, with the filter, the UART queue and periodic deadlines; 12,760 cells, 102,615 µm², 63.2% in targets run 51706009406, v34-timing b495d97; 102,874 µm² and 63.3% at b3068f5, run 51469587577) |
 
 Most of the PWM area is its 162 flip-flops of period, duty, shadow and
 counter. The SPI master is 2,246 µm² against the roadmap prototype's

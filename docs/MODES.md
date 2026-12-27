@@ -59,11 +59,14 @@ tests check this at the TRIG0 pin.
 At 71,134 µm² the modes build would be 62% of the 3x2 tile, against 44%
 without it. That is the reason it is kept out of the tile. The full sky130
 chip has been through layout as its own hard macro, `sky130-macro-modes`
-(targets/README.md): 460 × 460 µm at 25 ns, 55/55 signoff gates and the
+(targets/README.md): 470 × 470 µm at 25 ns, 55/55 signoff gates and the
 routed netlist in lockstep with this build's RTL on `test/modes.hex`, every
-result slot and trap checked; worst setup slack +5.366 ns at max_ss_100C_1v60,
-utilisation 58.6%, with the capture glitch filter and the UART receive queue
-(measured, targets run 52079726827 on v37-uartfifo; +6.250 ns with the filter
+result slot and trap checked; worst setup slack +4.867 ns at max_ss_100C_1v60,
+utilisation 61.2%, with the capture glitch filter, the UART receive queue and
+periodic deadlines (measured, targets run 52117172551 on v39-period; at
+460 × 460 that build left one net over the fanout limit, run 52102080641;
++5.366 ns and 58.6% at 460 × 460 without periodic deadlines, targets run
+52079726827 on v37-uartfifo; +6.250 ns with the filter
 alone, targets run 51986057928 on v36-filter); +4.837 ns without the filter (targets run 51706009406 on
 v34-timing b495d97); +1.070 ns in targets run 51185039384 before the
 setup-margin change). Most of the

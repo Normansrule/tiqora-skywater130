@@ -28,8 +28,12 @@ io_delay_pct = 20
 # sky130_fd_sc_hd tt liberty), 37.0% of 460 x 460. sky130-macro placed at
 # 62.3% from 38.2% synthesised (run 50766247310); at the same ratio this die
 # places near 60%, under the 70% signoff cap. 440 x 440 (40.4%) would put
-# it near 66%.
-die_um = [460, 460]
+# it near 66%. With the periodic deadlines (v39-period) 460 x 460 placed
+# at 62.5% and left one net over the fanout limit (a buf_12 wire buffer
+# with 12 loads, limit 10; targets run 52102080641, 46/55); 470 x 470
+# passed 55/55 and G7 at 61.2%, setup +4.867 ns max_ss (run 52117172551;
+# 480 x 480 also passed, +4.164 ns, run 52117174705).
+die_um = [470, 470]
 density_pct = 50
 max_util_pct = 45
 
