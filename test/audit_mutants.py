@@ -259,6 +259,14 @@ MUTANTS = [
      "src/periph/tp_periph.sv", "else if (rd && addr == R_DATA)   rx_overrun <= 1'b0;", "else if (1'b0)   rx_overrun <= 1'b0;", "uartq"),
     ("uartq: the tile reports a queue level",
      "src/periph/tp_periph.sv", "`else\n            R_STAT:  rdata = {29'd0, rx_overrun, rx_valid, tx_busy};", "`else\n            R_STAT:  rdata = {26'd1, 3'd1, rx_overrun, rx_valid, tx_busy};", "uartq"),
+    # the committed traces behind docs/images/filter_wave.svg and
+    # uart_queue.svg must match what the benches print
+    ("trace: the committed filter trace shows an event the RTL does not make",
+     "docs/images/filter_trace_modes.txt", "pulse 1 clock 6 pin 0 sync 0 level 0 event 0",
+     "pulse 1 clock 6 pin 0 sync 0 level 1 event 1", "filter-modes"),
+    ("trace: the committed queue trace keeps a dropped byte",
+     "docs/images/uart_queue_trace.txt", "410 land a4 read -- level 4 overrun 1",
+     "410 land a4 read -- level 5 overrun 0", "uartq-periph"),
     ("gl: the timebase skips one tick (checked from the pins alone)",
      "src/sync/sync_timebase.sv", "now <= adj_we ? now_adj : now_step;",
      "now <= adj_we ? now_adj : (now == 32'd500 ? now + 32'd2 : now_step);", "timebase-pins"),

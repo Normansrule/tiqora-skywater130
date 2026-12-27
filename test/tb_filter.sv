@@ -38,14 +38,29 @@ module tb_filter;
     task automatic hi_for(input integer n, input logic want);
         integer evts0;
         evts0 = evts;
+        @(negedge clk); pulse_id = n; tcyc = 0;
         @(negedge clk) ui_in[0] = 1'b1;
         repeat (n) @(negedge clk);
         ui_in[0] = 1'b0;
-        repeat (12) @(negedge clk);
+        repeat (10) @(negedge clk);
+        pulse_id = 0;
+        repeat (2) @(negedge clk);
         chk((evts != evts0) == want,
             $sformatf("a %0d-clock pulse %s a capture event", n, want ? "makes" : "does not make"));
     endtask
 
+    // +TRACE=file: one line per clock while a test pulse is on its way, with
+    // the pin, the synchronizer output, the filtered level and the capture
+    // event (docs/tools/filter_wave.py draws docs/images/filter_wave.svg)
+    integer tf = 0, pulse_id = 0, tcyc = 0;
+    string tname;
+    initial if ($value$plusargs("TRACE=%s", tname)) tf = $fopen(tname, "w");
+    always @(posedge clk) if (tf != 0 && pulse_id != 0) begin
+        #1 $fdisplay(tf, "pulse %0d clock %0d pin %0b sync %0b level %0b event %0b",
+            pulse_id, tcyc, ui_in[0], dut.u_soc.u_sync.u_cap.sync1[0],
+            dut.u_soc.u_sync.u_cap.stable[0], dut.u_soc.u_sync.evt[0]);
+        tcyc = tcyc + 1;
+    end
     integer k, lat;
     initial begin
         repeat (4) @(negedge clk);
@@ -68,6 +83,7 @@ module tb_filter;
         chk(lat == 2, $sformatf("GPIO input follows the pin after %0d clocks (want 2)", lat));
         if (errors == 0) $display("FILTER BENCH (FILTW = %0d) PASSED", WANT_FILTW);
         else             $display("FILTER BENCH FAILED: %0d", errors);
+        if (tf != 0) $fclose(tf);
         $finish;
     end
 endmodule

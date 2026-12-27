@@ -47,6 +47,21 @@ run 51706009406 on v34-timing with +6.649 ns setup slack).
 | 7 | **More capture channels** | no: eight, one per `ui_in` pin | more timestamped inputs | Tiny Tapeout: no free input pins (`uio` is the QSPI Pmod). Any build: the event word has a 3-bit channel field (bits 30:28), so a ninth channel needs a new event format and breaks the `tp_*` API | same pins, same format | no |
 | 8 | **Interrupts** | no, by design (`tp_ncore.sv`: "Not implemented, by design: interrupts") | lower average response to an event while the processor computes | a trap entry, saved program counter (PC), enable and pending bits and a vector in the nibble-serial core: 2,000 to 4,000 µm², estimate from the core's per-bit register cost; plus re-running the instruction-set (ISA), architecture and formal suites | n/a | no: an interrupt makes every instruction's timing depend on when it arrives, which is what Tiqora exists to avoid. `TWAIT` and the event wait already resume 10 to 17 clocks after a deadline (`make latency`, measured, README) and the timing unit acts on pins with no software in the path |
 
+## Done items, drawn from simulation
+
+Both pictures are drawn from the traces their benches print, and `make
+docs` fails if a picture and its trace ever differ.
+
+Rank 1, the capture glitch filter (`make filter-tile`, `make filter-modes`,
+`docs/tools/filter_wave.py`):
+
+![Capture glitch filter](images/filter_wave.svg)
+
+Rank 5, the UART receive queue (`make uartq-periph`,
+`docs/tools/uart_queue.py`):
+
+![UART receive queue](images/uart_queue.svg)
+
 ## Notes on the ranking
 
 - Rank is user gain per µm² on the build that can hold it, then risk. The

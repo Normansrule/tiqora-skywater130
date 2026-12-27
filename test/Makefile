@@ -135,11 +135,13 @@ filter: filter-tile filter-modes filter-periph
 
 filter-tile:
 	@sh iv.sh -g2012 -o tb_filter_tile.vvp -s tb_filter $(RTL) tb_filter.sv
-	sh vv.sh -n tb_filter_tile.vvp
+	sh vv.sh -n tb_filter_tile.vvp +TRACE=filter_trace_tile.txt
+	cmp filter_trace_tile.txt ../docs/images/filter_trace_tile.txt || { echo "*** the filter trace moved: cp test/filter_trace_tile.txt docs/images/ and run python3 docs/tools/filter_wave.py"; exit 1; }
 
 filter-modes:
 	@sh iv.sh -g2012 -DTIQORA_MODES -o tb_filter_modes.vvp -s tb_filter $(MODES_RTL) tb_filter.sv
-	sh vv.sh -n tb_filter_modes.vvp
+	sh vv.sh -n tb_filter_modes.vvp +TRACE=filter_trace_modes.txt
+	cmp filter_trace_modes.txt ../docs/images/filter_trace_modes.txt || { echo "*** the filter trace moved: cp test/filter_trace_modes.txt docs/images/ and run python3 docs/tools/filter_wave.py"; exit 1; }
 
 filter-periph:
 	@sh iv.sh -g2012 -DTIQORA_PERIPH_PLUS -o tb_filter_periph.vvp -s tb_filter $(PLUS_RTL) tb_filter.sv
@@ -540,6 +542,8 @@ docs:
 	cd .. && python3 docs/tools/vplan.py --mutants
 	cd .. && python3 docs/tools/uart_queue.py --check
 	cd .. && python3 docs/tools/uart_queue.py --mutants
+	cd .. && python3 docs/tools/filter_wave.py --check
+	cd .. && python3 docs/tools/filter_wave.py --mutants
 	cd .. && python3 docs/tools/spectrum.py --check
 	cd .. && python3 docs/tools/hero.py --check
 	cd .. && python3 docs/tools/hero.py --mutants
