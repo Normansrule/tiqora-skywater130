@@ -2,6 +2,37 @@
 
 **RV32E + 11 Xpulse timing instructions · Tiny Tapeout 3 × 2 tiles · SkyWater sky130 · Apache 2.0 · maintained by [@Normansrule](https://github.com/Normansrule)**
 
+## Latest build
+
+**`main` is the build of 27 October 2026 (commit [3684851](https://github.com/Normansrule/tiqora-skywater130/commit/3684851)). It is not the newest.**
+Everything since then is in a stack of open pull requests, waiting for review. The newest build is
+branch **[`v36-filter`](https://github.com/Normansrule/tiqora-skywater130/tree/v36-filter)**
+([pull request #38](https://github.com/Normansrule/tiqora-skywater130/pull/38), commit
+[fc3d4af](https://github.com/Normansrule/tiqora-skywater130/commit/fc3d4af), 26 December 2026;
+[everything it adds to `main`](https://github.com/Normansrule/tiqora-skywater130/compare/main...v36-filter)).
+Every number in this table is for **Tiqora** (`tt_um_normansrule_tiqora`, 3 × 2 tiles) only. The CPU-less
+sibling, Tiqora-Serial, keeps its own numbers in [its own README](https://github.com/Normansrule/tinytapeout-tiqora#latest-build).
+
+| | `main` 3684851 (27 Oct 2026) | latest: `v36-filter` fc3d4af (26 Dec 2026) |
+|---|---|---|
+| RTL self-checking tests | 495 checks in 18 suites, plus the recorded tour 15/15 (`make -C test sim`, [CI test run 40431523794](https://github.com/Normansrule/tiqora-skywater130/actions/runs/40431523794)) | 2,110 checks in 35 suites, 0 failures, plus 7/7 cocotb tests (`make -C test sim` re-run on fc3d4af, 27 Dec 2026; [CI test run 52002359894](https://github.com/Normansrule/tiqora-skywater130/actions/runs/52002359894) passes). Most of the new checks come from the random instruction tests, the peripherals, the bring-up ladder and the glitch filter |
+| Official RISC-V tests (RV32E) | 37/37 (`make -C test act`) | 37/37 (`make -C test act` re-run on fc3d4af, 27 Dec 2026) |
+| Formal proofs | none | 21 proofs, 63 of 63 mutants caught (on that branch, [CI formal run 52002359930](https://github.com/Normansrule/tiqora-skywater130/actions/runs/52002359930)) |
+| Layout | 3 × 2 tiles: GDS (the layout file), Tiny Tapeout pre-flight and gate-level test pass ([gds run 40431523830](https://github.com/Normansrule/tiqora-skywater130/actions/runs/40431523830)) | 3 × 2 tiles: GDS, pre-flight, gate-level test and the 7-gate signoff audit pass ([gds run 51706009478](https://github.com/Normansrule/tiqora-skywater130/actions/runs/51706009478), branch `v34-timing` b495d97; `v36-filter` leaves the tile's synthesized netlist identical, checked with Yosys on 27 Dec 2026) |
+| Design rule check (DRC), layout versus schematic (LVS), antenna | 0, 0, 0 | 0, 0, 0 |
+| Setup slack at 50 MHz, slowest corner (max_ss_100C_1v60) | **misses**: −2.30 ns ([gds run 40624722131](https://github.com/Normansrule/tiqora-skywater130/actions/runs/40624722131), branch `real-numbers-main`, same RTL), so about 45 MHz there (estimate from the slack). An earlier local run gave −1.52 ns, about 46 MHz | **meets**: +6.31 ns, no setup, hold, slew, capacitance or fanout violation at any of the 9 corners; the logic would allow about 73 MHz there (estimate from the slack; the Tiny Tapeout pads cap the clock lower) |
+| Timing report | per-corner numbers in [Status](#status) below | **[docs/signoff/tiqora-tt-gds-51706009478.md](docs/signoff/tiqora-tt-gds-51706009478.md)**: all 9 corners, the audit verdicts and the worst path, copied from the run's log |
+
+**How it got here.** At v20 (October 2026: 470 checks in 16 suites) the design was set for 2 × 2 tiles and the layout
+failed in detailed placement (DPL-0036). The cause was the flow's default cell list, which bans every
+drive-strength-1 cell and made the synthesized logic about 20% bigger than `make area` showed. Allowing
+those cells ([pull request #4](https://github.com/Normansrule/tiqora-skywater130/pull/4)) let 2 × 2 place, but global routing then needed 153% of
+the available tracks, so the design moved to 3 × 2 tiles, where it routes clean
+([gds run 40213473443](https://github.com/Normansrule/tiqora-skywater130/actions/runs/40213473443)). That
+build met timing at typical silicon but missed 50 MHz at the slowest corner. Logic rewrites and then a
+flow setting (the resizer's setup-repair margins, 1.0 / 0.5 ns raised to 8.0 / 6.0 ns, which stopped it
+using delay cells as wire buffers on the slowest path) took the slowest corner from −2.30 ns to +6.31 ns.
+
 ### [▶ Open the project website: normansrule.github.io/tiqora-skywater130](https://normansrule.github.io/tiqora-skywater130/)
 
 Everything in this repository, explained and explorable in your browser: watch the chip run, fire a deadline of your own, open the chip atlas and check the evidence behind every number. No install, works on a phone.
