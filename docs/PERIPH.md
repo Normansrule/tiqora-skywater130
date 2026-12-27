@@ -163,6 +163,32 @@ uint8_t id = tp_spi_transfer(0x9F);
 GPIO_SET = 1u << 6;
 ```
 
+## UART receive queue
+
+In every general build (`TIQORA_PERIPH_PLUS` or `TIQORA_MODES`) the UART
+receiver keeps up to four bytes, first in, first out (`src/periph/tp_periph.sv`,
+docs/ROADMAP.md rank 5). The Tiny Tapeout tile keeps its one-byte receiver,
+and `syn/tile_identity.sh` shows its netlist is unchanged.
+
+| register | tile | general builds |
+|---|---|---|
+| `UART_DATA` read | the last byte received | the oldest byte waiting; the read takes it off the queue |
+| `UART_STAT` bit 1 `RX_VALID` | a byte is waiting | at least one byte is waiting |
+| `UART_STAT` bit 2 `RX_OVERRUN` | a second byte replaced an unread one | a byte landed while four were waiting and was dropped; the four kept bytes are intact |
+| `UART_STAT` bits 5:3 `RX_LEVEL` | 0 | bytes waiting, 0 to 4 (`uart_rx_level()` in `sw/tp_io.h`) |
+
+Reading `UART_DATA` clears `RX_OVERRUN`. A read in the same clock as a
+landing byte frees the slot the byte takes, so a full queue that is read
+in time loses nothing. At 115,200 baud four bytes are 347 µs, so a host can
+send a short command while the processor sleeps in `TWAIT`.
+
+The queue sits after the unchanged `tp_uart` receiver, which hands each
+byte over in the clock after it lands. `make uartq` checks the tile and
+both general builds (`test/tb_uartq.sv`), and 6 audit mutants in
+`test/audit_mutants.py` are all caught.
+
+![UART receive queue](images/uart_queue.svg)
+
 ## Cost
 
 | | Cells | Flip-flops | Cell area | Source |

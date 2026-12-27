@@ -48,7 +48,7 @@
    "cells": {"sim": ["mcu"], "formal": ["qspi_ctrl"], "gl": ["test_program_runs_to_halt"], "fpga": ["netlist"], "silicon": ["load"]}},
   {"name": "UART, boot ROM and loader", "hue": "interface",
    "what": "The boot ROM's prompt, the loader's checksum, the board bridge and the bring-up ladder, at the pins.",
-   "cells": {"sim": ["boot", "bridge", "demoboard", "spi", "cocotb:test_hello_uart_and_gpio", "cocotb:test_boot_strap_starts_bootloader"], "gl": ["test_hello_uart_and_gpio", "test_boot_strap_starts_bootloader"],
+   "cells": {"sim": ["boot", "bridge", "demoboard", "spi", "uartq", "cocotb:test_hello_uart_and_gpio", "cocotb:test_boot_strap_starts_bootloader"], "gl": ["test_hello_uart_and_gpio", "test_boot_strap_starts_bootloader"],
              "formal": ["tp_uart"], "fpga": ["sim-qualify"], "silicon": ["bootrom", "load"]}},
   {"name": "Reset and safe failure", "hue": "control",
    "what": "Clean outputs after reset, and an illegal or unmapped access raises a flag instead of hanging.",

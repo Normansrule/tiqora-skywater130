@@ -8,7 +8,8 @@
 #define GPIO_IN      TP_PERIPH[1]   // the eight input pins
 #define GPIO_SEL     TP_PERIPH[2]   // 1 = pin shows its built-in function
 #define UART_DATA    TP_PERIPH[3]
-#define UART_STAT    TP_PERIPH[4]   // bit 0 TX_BUSY, 1 RX_VALID, 2 RX_OVERRUN
+#define UART_STAT    TP_PERIPH[4]   // bit 0 TX_BUSY, 1 RX_VALID, 2 RX_OVERRUN,
+                                    // 5:3 RX_LEVEL (general builds; 0 on the tile)
 #define UART_DIV     TP_PERIPH[5]   // clocks per bit: BAUD_DIV below
 #define GPIO_SET     TP_PERIPH[6]
 #define GPIO_CLR     TP_PERIPH[7]
@@ -51,6 +52,10 @@ static inline void uart_putc(char c) { while (UART_STAT & 1u) { } UART_DATA = (u
 static inline int  uart_ready(void)  { return (UART_STAT >> 1) & 1u; }
 static inline char uart_getc(void)   { while (!uart_ready()) { } return (char)UART_DATA; }
 static inline void uart_flush(void)  { while (UART_STAT & 1u) { } }
+// Bytes waiting in the receive queue, 0 to 4, in the general builds (the
+// modes and peripherals builds, their macros and Basys 3). The Tiny Tapeout
+// tile keeps one byte and reads 0 here: use uart_ready() there.
+static inline unsigned uart_rx_level(void) { return (UART_STAT >> 3) & 7u; }
 
 static inline void uart_puts(const char *s) { while (*s) uart_putc(*s++); }
 
