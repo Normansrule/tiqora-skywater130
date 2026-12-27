@@ -80,8 +80,8 @@
           "evidence": {
             "label": "measured",
             "version": "v34-timing b495d97, 2026-12-25",
-            "command": "python3 syn/targets/tapeout.py harden sky130-macro-modes (targets run 51986057928)",
-            "result": "sky130 hard macro with the modes, 460 x 460 µm, 25 ns: 55/55 signoff gates (setup +6.250 ns max_ss_100C_1v60 with the capture glitch filter on, +4.837 ns without it, +1.070 ns before the resizer setup margins were raised; hold +0.091 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 58.2%) and G7: the routed netlist in lockstep with the TIQORA_MODES RTL on the CPU -> GPU -> TPU -> CPU program, 175 result slots and 46 traps checked, 4/4 netlist mutants caught"
+            "command": "python3 syn/targets/tapeout.py harden sky130-macro-modes (targets run 52079726827)",
+            "result": "sky130 hard macro with the modes, 460 x 460 µm, 25 ns: 55/55 signoff gates (setup +5.366 ns max_ss_100C_1v60 with the capture glitch filter and the UART receive queue (+6.250 ns with the filter alone, +4.837 ns with neither), +1.070 ns before the resizer setup margins were raised; hold +0.093 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 58.6%) and G7: the routed netlist in lockstep with the TIQORA_MODES RTL on the CPU -> GPU -> TPU -> CPU program, 175 result slots and 46 traps checked, 4/4 netlist mutants caught"
           }
         }
       ]
@@ -115,8 +115,8 @@
           "evidence": {
             "label": "measured",
             "version": "v34-timing b495d97, 2026-12-25",
-            "command": "python3 syn/targets/tapeout.py harden sky130-macro-periph (targets run 51986057928)",
-            "result": "sky130 hard macro with the watchdog, PWM and SPI master, 420 x 420 µm, 25 ns: 55/55 signoff gates (setup +6.655 ns max_ss_100C_1v60 with the capture glitch filter on, +6.649 ns without it, +4.101 before the resizer setup margins were raised; hold +0.082 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 62.2%) and G7: the routed netlist in lockstep with the TIQORA_PERIPH_PLUS RTL on periph_gl.hex (12 result slots, 2 watchdog resets, 72,084 pin values checked by the model), xpulse, isa and wrap; 6/6 netlist mutants caught"
+            "command": "python3 syn/targets/tapeout.py harden sky130-macro-periph (targets run 52079726827)",
+            "result": "sky130 hard macro with the watchdog, PWM and SPI master, 420 x 420 µm, 25 ns: 55/55 signoff gates (setup +6.042 ns max_ss_100C_1v60 with the capture glitch filter and the UART receive queue (+6.655 ns with the filter alone, +6.649 ns with neither), +4.101 before the resizer setup margins were raised; hold +0.083 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 63.2%) and G7: the routed netlist in lockstep with the TIQORA_PERIPH_PLUS RTL on periph_gl.hex (12 result slots, 2 watchdog resets, 72,084 pin values checked by the model), xpulse, isa and wrap; 6/6 netlist mutants caught"
           }
         }
       ]
