@@ -3,7 +3,7 @@
 
 Every feature of the chip, against every way it is checked before and after tape-out. Each name in a cell is a real make target, proof, gate-level test or bring-up rung, looked up by `docs/tools/vplan.py --check`; an empty cell is a named gap. Simulation runs on every `make sim`, and formal, equivalence and gate level on their own targets; FPGA runs on the Basys 3 netlist and, when one is at hand, the board; bring-up rungs run on the first chip, which does not exist yet.
 
-**45 of 45** feature-by-method cells are covered by at least one check; **0** are named gaps, each with its reason. **5** more do not apply, each with its reason, and are not counted. The mutation scripts break the design **143** ways on purpose; the number in a cell counts the breaks its checks are known to catch.
+**45 of 45** feature-by-method cells are covered by at least one check; **0** are named gaps, each with its reason. **5** more do not apply, each with its reason, and are not counted. The mutation scripts break the design **145** ways on purpose; the number in a cell counts the breaks its checks are known to catch.
 
 | feature | simulation | formal | gate level | FPGA | bring-up |
 |---|---|---|---|---|---|
