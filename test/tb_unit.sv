@@ -203,13 +203,25 @@ module tb_unit;
         chk((tb_now - t_mark) === 32'd100,
             "free running: exactly one tick per clock");
 
-        // a step of +1000 applies in a single clock and loses no tick
+        // a step of +1000 lands one clock after the write and loses no tick
         @(negedge clk);
         t_mark = tb_now;
         tb_adj = 32'd1000; tb_adj_we = 1'b1;
         @(negedge clk);
+        tb_adj_we = 1'b0; tb_adj = 32'hDEAD_BEEF;   // the input is free again
+        chk((tb_now - t_mark) === 32'd1, "TADJ: the clock of the write is a plain tick");
+        @(negedge clk);
+        chk((tb_now - t_mark) === 32'd1002, "TADJ steps by +1000 one clock later, plus both ticks");
+        // two writes in consecutive clocks both land, each one clock late
+        t_mark = tb_now;
+        tb_adj = 32'd10; tb_adj_we = 1'b1;
+        @(negedge clk);
+        tb_adj = 32'hFFFF_FFF0; // -16
+        @(negedge clk);
         tb_adj_we = 1'b0;
-        chk((tb_now - t_mark) === 32'd1001, "TADJ steps by +1000 plus the tick");
+        chk((tb_now - t_mark) === 32'd12, "back-to-back TADJ: the first lands alone");
+        @(negedge clk);
+        chk((tb_now - t_mark) === 32'd12 - 32'd16 + 32'd1, "back-to-back TADJ: the second lands in the next clock");
 
         // rate trim: 2^23 means one extra tick every two clocks
         @(negedge clk);

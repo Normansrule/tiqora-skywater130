@@ -13,6 +13,10 @@
 // W3 Parked: while it waits, the instruction, the deadline, pc and the
 //    ILLEGAL flag hold still, and nothing reaches the data bus or the timing
 //    unit.
+// W4 One operation at a time: the timing unit never sees an Xpulse
+//    operation in the clock right after another, so a TADJ, which lands in
+//    the clock after its own, has landed before any next instruction reads
+//    the time, arms a deadline or waits (no instruction relies on another).
     logic f_past_ok = 1'b0;
     always @(posedge clk) f_past_ok <= 1'b1;
     initial assume (rst);
@@ -24,11 +28,12 @@
     wire        f_due  = ($signed(t_now - f_dl) >= 0);       // a different spelling from the RTL's
     wire        f_due_xp = ($signed(t_now - t_rs1) >= 0);
 
-    logic       f_was_xpw, f_was_tw, f_was_due, f_was_xpdue;
+    logic       f_was_xpw, f_was_tw, f_was_due, f_was_xpdue, f_was_t;
     logic [31:2] f_pc;
     logic        f_ill;
     always @(posedge clk) begin
         f_was_xpw   <= !rst && state == S_XP && f_is_wait;
+        f_was_t     <= !rst && t_valid;
         f_was_tw    <= !rst && state == S_TWAIT;
         f_was_due   <= f_due;
         f_was_xpdue <= f_due_xp;
@@ -42,6 +47,8 @@
         if (state == S_TWAIT) assert (f_was_xpw || f_was_tw);
         // W2
         if (f_was_tw) assert (state == (f_was_due ? S_FETCH : S_TWAIT));
+        // W4
+        if (f_was_t) assert (!t_valid);
         // W3
         if (state == S_TWAIT) begin
             assert (f_is_wait && mar == f_dl && !dmem_req && !t_valid);

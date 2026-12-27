@@ -488,7 +488,7 @@ functions in `sw/tiqora.h`:
 | `TARM rs1, rs2` | `tp_arm(t, ch)` | fire trigger `ch` exactly at tick `t` |
 | `TPULSE rs1` | `tp_pulse(mask)` | fire the triggers in `mask` now |
 | `TMARK rd, rs1` | `tp_mark(tag)` | queue a software event; returns its timestamp |
-| `TADJ rs1` | `tp_adj(d)` | step the timebase by a signed amount |
+| `TADJ rs1` | `tp_adj(d)` | step the timebase by a signed amount (it lands one clock after the instruction, before any next instruction can read the time) |
 | `TRATE rs1` | `tp_rate(r)` | trim the timebase rate (clock discipline) |
 | `TCFG rs1` | `tp_cfg(c)` | enable capture channels and pick edges |
 | `TPW rs1` | `tp_pw(n)` | set trigger pulse width in clocks |
