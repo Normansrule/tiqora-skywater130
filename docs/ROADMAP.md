@@ -67,6 +67,11 @@ Rank 4, periodic deadlines (`make period-periph`,
 
 ![Periodic deadlines](images/period_wave.svg)
 
+Rank 3, the SPI master in its four modes, at the pins (`make periph`,
+`docs/tools/spi_wave.py`; the bytes are decoded from the drawn pins):
+
+![SPI master, four modes](images/spi_wave.svg)
+
 ## Notes on the ranking
 
 - Rank is user gain per µm² on the build that can hold it, then risk. The

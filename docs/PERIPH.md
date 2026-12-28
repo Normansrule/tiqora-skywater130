@@ -166,6 +166,12 @@ uint8_t id = tp_spi_transfer(0x9F);
 GPIO_SET = 1u << 6;
 ```
 
+The first byte of the four mode frames of `make periph`, drawn from the
+pins of that simulation (`docs/tools/spi_wave.py`; the target fails if the
+pins and `docs/images/spi_trace.txt` ever differ):
+
+![SPI master, four modes](images/spi_wave.svg)
+
 ## UART receive queue
 
 In every general build (`TIQORA_PERIPH_PLUS` or `TIQORA_MODES`) the UART

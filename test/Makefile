@@ -167,6 +167,8 @@ periph: periph_flash.hex
 	@sh iv.sh -g2012 -DTIQORA_PERIPH_PLUS -o tb_periph.vvp -s tb_periph $(PLUS_RTL) qspi_model.sv tb_periph.sv
 	sh vv.sh tb_periph.vvp +TRACE=periph_trace.txt
 	python3 ../sw/periph_model.py periph_trace.txt 2
+	python3 ../docs/tools/spi_wave.py --extract periph_trace.txt spi_trace.txt
+	cmp spi_trace.txt ../docs/images/spi_trace.txt || { echo "*** the SPI pin trace moved: cp test/spi_trace.txt docs/images/ and run python3 docs/tools/spi_wave.py"; exit 1; }
 	@rm -f periph_trace.txt
 
 modes:
@@ -561,6 +563,8 @@ docs:
 	cd .. && python3 docs/tools/filter_wave.py --mutants
 	cd .. && python3 docs/tools/period_wave.py --check
 	cd .. && python3 docs/tools/period_wave.py --mutants
+	cd .. && python3 docs/tools/spi_wave.py --check
+	cd .. && python3 docs/tools/spi_wave.py --mutants
 	cd .. && python3 docs/tools/spectrum.py --check
 	cd .. && python3 docs/tools/hero.py --check
 	cd .. && python3 docs/tools/hero.py --mutants
