@@ -77,6 +77,11 @@ mid-period updates (`make periph`, `docs/tools/pwm_wave.py`):
 
 ![PWM channels](images/pwm_wave.svg)
 
+Rank 2, the hardened peripherals: the watchdog kicked, starved and fed a
+wrong key (`make periph`, `docs/tools/wdog_wave.py`):
+
+![Watchdog](images/wdog_wave.svg)
+
 ## Notes on the ranking
 
 - Rank is user gain per µm² on the build that can hold it, then risk. The

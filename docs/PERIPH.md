@@ -95,6 +95,16 @@ tp_wdog_start(10);          // 2^21 clocks = 42 ms at 50 MHz
 for (;;) { do_work(); tp_wdog_kick(); }
 ```
 
+The watchdog case of `make periph`, drawn from that simulation
+(`docs/tools/wdog_wave.py`; the target fails if the trace and
+`docs/images/wdog_trace.txt` ever differ). Eight kicks at growing gaps keep
+it off, a store of 0 to `WDOG_CTRL` does not stop it, and once the kicks
+stop the chip resets 8,194 clocks after the last one (TO 2 is 8,192;
+measured). After the restart a wrong key resets it one clock after the
+store:
+
+![Watchdog](images/wdog_wave.svg)
+
 ## PWM
 
 - A period is `TOP`+1 ticks; the output is high for the first `DUTY` ticks of

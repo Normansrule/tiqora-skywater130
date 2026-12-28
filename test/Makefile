@@ -171,6 +171,8 @@ periph: periph_flash.hex
 	cmp spi_trace.txt ../docs/images/spi_trace.txt || { echo "*** the SPI pin trace moved: cp test/spi_trace.txt docs/images/ and run python3 docs/tools/spi_wave.py"; exit 1; }
 	python3 ../docs/tools/pwm_wave.py --extract periph_trace.txt pwm_trace.txt
 	cmp pwm_trace.txt ../docs/images/pwm_trace.txt || { echo "*** the PWM pin trace moved: cp test/pwm_trace.txt docs/images/ and run python3 docs/tools/pwm_wave.py"; exit 1; }
+	python3 ../docs/tools/wdog_wave.py --extract periph_trace.txt wdog_trace.txt
+	cmp wdog_trace.txt ../docs/images/wdog_trace.txt || { echo "*** the watchdog trace moved: cp test/wdog_trace.txt docs/images/ and run python3 docs/tools/wdog_wave.py"; exit 1; }
 	@rm -f periph_trace.txt
 
 modes:
@@ -569,6 +571,8 @@ docs:
 	cd .. && python3 docs/tools/spi_wave.py --mutants
 	cd .. && python3 docs/tools/pwm_wave.py --check
 	cd .. && python3 docs/tools/pwm_wave.py --mutants
+	cd .. && python3 docs/tools/wdog_wave.py --check
+	cd .. && python3 docs/tools/wdog_wave.py --mutants
 	cd .. && python3 docs/tools/spectrum.py --check
 	cd .. && python3 docs/tools/hero.py --check
 	cd .. && python3 docs/tools/hero.py --mutants
