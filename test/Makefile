@@ -169,6 +169,8 @@ periph: periph_flash.hex
 	python3 ../sw/periph_model.py periph_trace.txt 2
 	python3 ../docs/tools/spi_wave.py --extract periph_trace.txt spi_trace.txt
 	cmp spi_trace.txt ../docs/images/spi_trace.txt || { echo "*** the SPI pin trace moved: cp test/spi_trace.txt docs/images/ and run python3 docs/tools/spi_wave.py"; exit 1; }
+	python3 ../docs/tools/pwm_wave.py --extract periph_trace.txt pwm_trace.txt
+	cmp pwm_trace.txt ../docs/images/pwm_trace.txt || { echo "*** the PWM pin trace moved: cp test/pwm_trace.txt docs/images/ and run python3 docs/tools/pwm_wave.py"; exit 1; }
 	@rm -f periph_trace.txt
 
 modes:
@@ -565,6 +567,8 @@ docs:
 	cd .. && python3 docs/tools/period_wave.py --mutants
 	cd .. && python3 docs/tools/spi_wave.py --check
 	cd .. && python3 docs/tools/spi_wave.py --mutants
+	cd .. && python3 docs/tools/pwm_wave.py --check
+	cd .. && python3 docs/tools/pwm_wave.py --mutants
 	cd .. && python3 docs/tools/spectrum.py --check
 	cd .. && python3 docs/tools/hero.py --check
 	cd .. && python3 docs/tools/hero.py --mutants

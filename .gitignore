@@ -82,3 +82,4 @@ test/uartq_trace.txt
 test/filter_trace_*.txt
 test/period_trace.txt
 test/spi_trace.txt
+test/pwm_trace.txt

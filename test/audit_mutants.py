@@ -280,6 +280,8 @@ MUTANTS = [
      "src/core/tp_ncore.sv", "                             (f7 == tp_pkg::TCTL_CFG) || (f7 == tp_pkg::TCTL_PW) ||\n                             (f7 == tp_pkg::TCTL_PER);\n`else", "                             (f7 == tp_pkg::TCTL_CFG) || (f7 == tp_pkg::TCTL_PW);\n`else", "period"),
     ("period: TPER's rs2 is not checked for x16 and up",
      "src/core/tp_ncore.sv", "                      (is_xp && f3 == tp_pkg::TF3_CTL && f7 == tp_pkg::TCTL_PER) ||\n                      is_gpu", "                      is_gpu", "period"),
+    ("trace: the committed PWM pin trace shows an edge a clock late after a mid-period update",
+     "docs/images/pwm_trace.txt", "panel 1 t 12 pin0 1 pin1 0", "panel 1 t 13 pin0 1 pin1 0", "periph"),
     ("trace: the committed SPI pin trace shows MISO a clock late in mode 0",
      "docs/images/spi_trace.txt", "frame 0 mode 0 t 232 ", "frame 0 mode 0 t 233 ", "periph"),
     ("trace: the committed period trace shows a firing a tick late",

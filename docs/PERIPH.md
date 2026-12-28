@@ -119,6 +119,13 @@ tp_pwm_route(0, 1);         // on uo_out[1] instead of TRIG1
 tp_pwm_enable(0, 1);
 ```
 
+The directed cases of `make periph`, drawn from the pins of that simulation
+(`docs/tools/pwm_wave.py`; the target fails if the pins and
+`docs/images/pwm_trace.txt` ever differ). A store in mid-period changes
+nothing until the period ends:
+
+![PWM channels](images/pwm_wave.svg)
+
 ## SPI master
 
 - **A transfer** is 8 bits, most significant first, in 16 half periods of

@@ -72,6 +72,11 @@ Rank 3, the SPI master in its four modes, at the pins (`make periph`,
 
 ![SPI master, four modes](images/spi_wave.svg)
 
+Rank 2, the hardened peripherals: the PWM channels at the pins, with
+mid-period updates (`make periph`, `docs/tools/pwm_wave.py`):
+
+![PWM channels](images/pwm_wave.svg)
+
 ## Notes on the ranking
 
 - Rank is user gain per µm² on the build that can hold it, then risk. The
