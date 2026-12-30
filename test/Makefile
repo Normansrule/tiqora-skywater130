@@ -573,6 +573,8 @@ docs:
 	cd .. && python3 docs/tools/pwm_wave.py --mutants
 	cd .. && python3 docs/tools/wdog_wave.py --check
 	cd .. && python3 docs/tools/wdog_wave.py --mutants
+	cd .. && python3 docs/tools/latency_wave.py --check
+	cd .. && python3 docs/tools/latency_wave.py --mutants
 	cd .. && python3 docs/tools/spectrum.py --check
 	cd .. && python3 docs/tools/hero.py --check
 	cd .. && python3 docs/tools/hero.py --mutants
@@ -639,6 +641,8 @@ readme: pytools
 latency:
 	@$(MAKE) -s run PROG=../sw/examples/wake_latency.c > latency_out.txt 2>&1 || { cat latency_out.txt; exit 1; }
 	@python3 -c "import re,sys; m=re.search(r'min (\\d+), max (\\d+)', open('latency_out.txt').read()); lo,hi=int(m.group(1)),int(m.group(2)); print('wake latency %d..%d clocks (documented bound 10..17)' % (lo,hi)); ok = (lo, hi) == (10, 17); print('1 checks, %d failures' % (not ok)); sys.exit(0 if ok else 1)"
+	@python3 ../docs/tools/latency_wave.py --extract latency_out.txt latency_trace.txt
+	@cmp latency_trace.txt ../docs/images/latency_trace.txt || { echo "*** the per-deadline latencies moved: cp test/latency_trace.txt docs/images/ and run python3 docs/tools/latency_wave.py"; exit 1; }
 
 # Speed, as the README and the datasheet quote it: clocks per instruction of the
 # two benchmarks, counted by tb_run's +PROFILE on the RTL. A change that makes the

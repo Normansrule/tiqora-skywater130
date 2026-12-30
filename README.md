@@ -550,6 +550,13 @@ Two different things are deterministic here, and they are worth keeping apart:
 
 ![Deadlines and trigger edges: the trigger pin lands on the deadline tick](docs/images/deterministic_timing.svg)
 
+The software side, measured by `make latency` (`docs/tools/latency_wave.py`;
+the target fails if the per-deadline lines ever differ from
+`docs/images/latency_trace.txt`). Each phase gives the same latency both
+times, and deadline plus latency always lands on the same phase:
+
+![TWAIT wake latency by the deadline's phase](docs/images/latency_wave.svg)
+
 And recorded, not drawn: `TIME`, `TARM` and `TWAIT`, then `TRIG0` rising on the armed tick
 while a UART byte goes out on its own.
 
