@@ -149,6 +149,14 @@ emit(srl(5, 8, 9), "srl x5, 0x80000000, 4")
 store(5, 0x08000000, "SRL by a register")
 emit(sra(5, 8, 9), "sra x5, 0x80000000, 4")
 store(5, 0xF8000000, "SRA by a register")
+# shift amounts of 16 and more: the core collects rs2's bit 4 one nibble later
+emit(addi(9, 0, 20), "x9 = 20")
+emit(sll(5, 1, 9), "sll x5, 20, 20")
+store(5, 20 << 20, "SLL by a register of 20")
+emit(srl(5, 8, 9), "srl x5, 0x80000000, 20")
+store(5, 0x00000800, "SRL by a register of 20")
+emit(sra(5, 8, 9), "sra x5, 0x80000000, 20")
+store(5, 0xFFFFF800, "SRA by a register of 20")
 
 # ---- loads and stores ------------------------------------------------
 emit(lui(5, 0x89ABC), "x5 = 0x89ABC000")
@@ -170,6 +178,14 @@ emit(lhu(6, BASE, 4 * lw_src + 2), "lhu half 1")
 store(6, 0x000089AB, "LHU zero extends")
 emit(lhu(6, BASE, 4 * lw_src + 0), "lhu half 0")
 store(6, 0x0000C0DE, "LHU low half")
+# halves whose bit 15 and bit 7 differ, so only bit 15 can give the right sign
+emit(lui(5, 0x00FF8), "x5 = 0x00FF8000")
+store(5, 0x00FF8000, "SW of 0x00FF8000 (write)")
+lh_src = _slot[0] - 1
+emit(lh(6, BASE, 4 * lh_src + 0), "lh half 0 = 0x8000")
+store(6, 0xFFFF8000, "LH sign from bit 15, bit 7 clear")
+emit(lh(6, BASE, 4 * lh_src + 2), "lh half 1 = 0x00FF")
+store(6, 0x000000FF, "LH positive, bit 7 set")
 
 # SB and SH into a fresh slot
 sbsh = _slot[0]

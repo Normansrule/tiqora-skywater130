@@ -9,7 +9,7 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "verify-audits, 2026-10-26",
+            "version": "main 3684851, 2026-10-27",
             "command": "make -C test sim",
             "result": "495 checks in 18 suites, plus 6 cocotb tests"
           }
@@ -19,7 +19,7 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "main, 2026-10-25",
+            "version": "main 3684851, 2026-10-27",
             "command": "make -C test act",
             "result": "37/37"
           }
@@ -29,9 +29,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "v20, 2026-10-18",
+            "version": "v23, 2026-12-12",
             "command": "make -C fpga/basys3 sim",
-            "result": "26 checks across 4 programs"
+            "result": "33 checks across 5 programs"
           }
         }
       ]
@@ -72,12 +72,52 @@
         {
           "step": "the same program on a real Basys 3",
           "state": "todo",
-          "next": "make bit && make prog in fpga/basys3, then read the USB serial port"
+          "next": "load build/qualify/tiqora_basys3_qualify.bit, run python3 fpga/basys3/qualify.py -p PORT, then make bit && make prog with modes_demo"
         },
         {
           "step": "full sky130 chip with the modes",
-          "state": "todo",
-          "next": "70,679 µm² of cells (MODES=1 bash syn/area_sky130.sh), 62% of the 3x2 die; never tried in layout"
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v34-timing b495d97, 2026-12-25",
+            "command": "python3 syn/targets/tapeout.py harden sky130-macro-modes (targets run 52079726827)",
+            "result": "sky130 hard macro with the modes, 470 x 470 µm, 25 ns: 55/55 signoff gates (setup +4.867 ns max_ss_100C_1v60 with the capture glitch filter, the UART receive queue and periodic deadlines (+5.366 ns at 460 x 460 without periodic deadlines, +6.250 ns with the filter alone, +4.837 ns with neither), +1.070 ns before the resizer setup margins were raised; hold +0.089 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 61.2%) and G7: the routed netlist in lockstep with the TIQORA_MODES RTL on the CPU -> GPU -> TPU -> CPU program, 175 result slots and 46 traps checked, 4/4 netlist mutants caught"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Watchdog, PWM and SPI master",
+      "steps": [
+        {
+          "step": "Python model and pin-level C program test",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v33-periph-target b3068f5, 2026-12-23",
+            "command": "make -C test periph SEED=1",
+            "result": "37 checks; 1,363,078 pin values and 71 loads match sw/periph_model.py; 26 of 26 audit mutants caught"
+          }
+        },
+        {
+          "step": "Tiny Tapeout tile unchanged with the peripherals off",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v33-periph-target b3068f5, 2026-12-23",
+            "command": "bash syn/tile_identity.sh v31-modes",
+            "result": "gate netlist identical, 6090 cells"
+          }
+        },
+        {
+          "step": "full sky130 chip with the peripherals",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v34-timing b495d97, 2026-12-25",
+            "command": "python3 syn/targets/tapeout.py harden sky130-macro-periph (targets run 52079726827)",
+            "result": "sky130 hard macro with the watchdog, PWM and SPI master, 420 x 420 µm, 25 ns: 55/55 signoff gates (setup +7.515 ns max_ss_100C_1v60 with the capture glitch filter, the UART receive queue and periodic deadlines (+6.042 ns without periodic deadlines, +6.655 ns with the filter alone, +6.649 ns with neither), +4.101 before the resizer setup margins were raised; hold +0.086 ns min_ff_n40C_1v95, DRC/LVS/antenna 0, util 67.0%) and G7: the routed netlist in lockstep with the TIQORA_PERIPH_PLUS RTL on periph_gl.hex (12 result slots, 2 watchdog resets, 72,084 pin values checked by the model), xpulse, isa and wrap; 6/6 netlist mutants caught"
+          }
         }
       ]
     },
@@ -89,9 +129,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "v20, 2026-10-18",
+            "version": "v23, 2026-12-12",
             "command": "make -C fpga/basys3 bit-open",
-            "result": "Yosys + nextpnr-xilinx + prjxray bitstream"
+            "result": "Yosys + nextpnr-xilinx + prjxray bitstream; clk50 102.49 MHz, PASS at 50 MHz"
           }
         },
         {
@@ -115,6 +155,26 @@
           }
         },
         {
+          "step": "qualification bitstream and its checker",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v23, 2026-12-12",
+            "command": "make -C fpga/basys3 bit-open-qualify",
+            "result": "bitstream built, clk50 PASS at 50 MHz; qualify.py self-test 8/8 and the program on the simulated board 7/7 (make -C test basys3-qualify)"
+          }
+        },
+        {
+          "step": "qualification program on the bitstream's netlist",
+          "state": "done",
+          "evidence": {
+            "label": "measured",
+            "version": "v24, 2026-12-13",
+            "command": "make -C fpga/basys3 netlist-qualify",
+            "result": "7/7 at the board pins: transcript exact, 5 TRIG0 pulses, 50 MHz timebase (Yosys 0.71)"
+          }
+        },
+        {
           "step": "Vivado bitstream",
           "state": "todo",
           "next": "make bit in fpga/basys3 on a machine with Vivado"
@@ -122,7 +182,7 @@
         {
           "step": "running on a real board",
           "state": "todo",
-          "next": "make prog in fpga/basys3, then check the LEDs and the serial port"
+          "next": "load build/qualify/tiqora_basys3_qualify.bit and run python3 fpga/basys3/qualify.py -p PORT; it writes qualify_report.md"
         }
       ]
     },
@@ -134,7 +194,7 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "verify-audits, Yosys 0.33, 2026-10-26",
+            "version": "main 3684851, Yosys 0.33, 2026-10-27",
             "command": "make -C test area",
             "result": "50,965 µm², 1191 flip-flops: 44% of 3x2, with the cells this design's flow excludes (src/synth_exclude.cells) removed"
           }
@@ -144,9 +204,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "PR #4 7bee2a9, LibreLane 3.0.14",
-            "command": "GitHub run 40213473443: gds and gl_test",
-            "result": "clean GDS at 3x2, placement density 50; cocotb passes on the routed netlist"
+            "version": "main 3684851, LibreLane 3.0.14",
+            "command": "GitHub run 40431523830: gds and gl_test",
+            "result": "GDS at 3x2, placement density 50: the flow reports DRC, LVS and antenna passed; cocotb passes on the routed netlist"
           }
         },
         {
@@ -154,8 +214,8 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "PR #4 7bee2a9",
-            "command": "GitHub run 40213473443: precheck",
+            "version": "main 3684851",
+            "command": "GitHub run 40431523830: precheck",
             "result": "pass"
           }
         }
@@ -169,9 +229,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "main, Yosys 0.33, 2026-10-25",
+            "version": "branch timing-speed-2 6966205, Yosys 0.70, 2026-11-02",
             "command": "make -C test timing",
-            "result": "worst path 12.57 ns at ss_100C_1v60 (6.17 ns typical), budget 20 ns, before wire delay"
+            "result": "worst path 8.98 ns at ss_100C_1v60 (4.68 ns typical), budget 20 ns, before wire delay (main 3684851: 12.45 ns / 6.04 ns)"
           }
         },
         {
@@ -179,21 +239,20 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "main, 2026-10-25",
+            "version": "v27, Yosys 0.33, 2026-12-18",
             "command": "make -C test gl",
-            "result": "5 pass, 1 skipped by design"
+            "result": "6 pass, 1 skipped by design (the timebase now also checked from the pins alone)"
           }
         },
         {
           "step": "signoff timing after routing",
-          "state": "doing",
+          "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "verify-audits with the event-loss fix, src/config.json, LibreLane 3.0.14, 2026-10-27",
-            "command": "local LibreLane run (librelane src/config.json)",
-            "result": "setup +6.87 ns typical, -0.98 ns nom_ss, -1.52 ns max_ss (51 paths); hold met (worst +0.10 ns); DRC 0, LVS 0, antenna 0"
-          },
-          "next": "accepted 2026-10-26: rated about 46 MHz at the slowest corner; shorten the boot-ROM fetch path (pc to ROM to read data) only if 50 MHz there is needed"
+            "version": "branch v34-timing b495d97, 2026-12-25, LibreLane 3.0.14, open_pdks 8afc8346",
+            "command": "GitHub run 51706009478: gds, signoff timing per corner",
+            "result": "setup +9.78 ns typical, +6.54 ns nom_ss, +6.31 ns max_ss (0 violations; v29 +1.15 ns, v32-ttrobust2 +1.441 ns before the setup-margin change); hold met (worst +0.088 ns); 0 slew, cap and fanout violations; DRC 0, LVS 0, antenna 0; signoff audit 7/7; precheck and gl_test pass"
+          }
         }
       ]
     },
@@ -201,9 +260,19 @@
       "name": "Silicon",
       "steps": [
         {
+          "step": "bring-up ladder against a simulated demo board",
+          "state": "done",
+          "evidence": {"label": "measured", "version": "v26, 2026-12-17", "command": "make -C test bridge", "result": "tpboot.py's seven rungs pass on a good simulated chip and stop at the right rung, with its likely cause, for a fault at each one; 32 checks"}
+        },
+        {
+          "step": "bring-up ladder at the RTL pins",
+          "state": "done",
+          "evidence": {"label": "measured", "version": "v26, 2026-12-17", "command": "make -C test demoboard", "result": "the qualification program loaded through the boot ROM at 9600 baud, its transcript exact, TRIG0 pulsed 5 times, the timebase matching the clock, a pin held 5000 clocks captured as two events exactly 5000 ticks apart; 11 checks"}
+        },
+        {
           "step": "shuttle submission",
           "state": "todo",
-          "next": "the owner's step; a clean GDS and pre-flight exist at 3x2, and routed timing misses the slowest corner by 1.52 ns (rated about 46 MHz there)"
+          "next": "the owner's step; a clean GDS and pre-flight exist at 3x2, and routed timing meets 50 MHz at every corner"
         },
         {
           "step": "first chip tested",

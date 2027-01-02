@@ -1,0 +1,113 @@
+# caravel-sky130 — Tiqora in the Caravel user project area (Efabless
+# caravel_user_project, the chipIgnite harness).
+#
+# Two hardening stages:
+#   core     tiqora_caravel_core: the plain macro plus the pad logic
+#            (output enables, constants), with Caravel's io_in/io_out/io_oeb
+#            names. All logic lives here.
+#   wrapper  user_project_wrapper: the fixed 2920 x 3520 um frame, wiring
+#            only, with the core placed as macro "mprj".
+# The pad list below generates both RTL files and user_defines.v.
+name = "caravel-sky130"
+kind = "carrier"
+summary = "Caravel user project area (Efabless chipIgnite harness)"
+pdk = "sky130A"
+
+# The physical recipe the Tiny Tapeout build converged with on this RTL,
+# taken from src/config.json (rule T9) so there is one source: tp_drive's
+# sky130 buffers (TP_SKY130_DRIVE), the wire-capacitance calibration
+# (LAYERS_RC), the repair margins and the excluded cells. Without them the
+# slow corner fails max slew (targets round 2, 2026-11-20).
+inherit_tt = ["VERILOG_DEFINES", "LAYERS_RC", "GRT_DESIGN_REPAIR_MAX_SLEW_PCT", "GRT_DESIGN_REPAIR_MAX_CAP_PCT", "SYNTH_EXCLUDED_CELL_FILE", "PNR_EXCLUDED_CELL_FILE", "CTS_DISTANCE_BETWEEN_BUFFERS", "GRT_RESIZER_HOLD_SLACK_MARGIN"]
+
+[design]
+files = ["src/targets/tiqora_macro.sv"]
+# Caravel's user clock is the management SoC's wb_clk_i; its frequency is
+# set by the management core. 25 ns is caravel_user_project's own setting.
+clock_period_ns = 25.0
+io_delay_pct = 20
+
+[floorplan]
+# The core fills the user area (2920 x 3520) but for a 40 um margin, with
+# each pin opposite the frame pin it is wired to, so the wrapper's wires
+# are each about 40 um and the long pad wires, with their repeaters, are
+# inside the core where design repair can buffer them. Standard-cell rows
+# only in 30 um bands every 400 um and in an 800 um logic box in the
+# middle (tapeout.py row_obstructions), so the core is not a sea of fill;
+# global placement may use only the box. Box and density are measured:
+# global routing overflowed inside a 440 um box (295, Tiqora targets run
+# 50762845085) and in a 450 um box at density 60 (22245, Serial exp-grt run
+# 50770524775); an 800 um box at density 30 (Tiqora Caravel and Openframe)
+# or 35 (Serial Caravel) had 0 (exp-grt runs 50782972550, 50782977241).
+# Detailed routing still met clumps at the box side facing most pins; at
+# density 20 with placement padding the Tiqora Openframe core had 43
+# violations after three iterations, against 585 at density 30 without
+# padding (exp-drt run 50887897092).
+die_um = [2840, 3440]
+density_pct = 20
+max_util_pct = 45
+row_bands_um = [400, 30]
+logic_box_um = [1020, 1320, 1820, 2120]
+pin_pitch_um = 2.7
+
+[signoff]
+setup_min_ns = 0.0
+hold_min_ns = 0.0
+max_util_pct = 70
+
+[librelane]
+GRT_ADJUSTMENT = 0.15
+CTS_SINK_CLUSTERING_SIZE = 10
+RUN_POST_GRT_DESIGN_REPAIR = 1
+RUN_POST_GRT_RESIZER_TIMING = 1
+PL_RESIZER_SETUP_SLACK_MARGIN = 8.0
+GRT_RESIZER_SETUP_SLACK_MARGIN = 6.0
+PL_RESIZER_HOLD_SLACK_MARGIN = 0.1
+RT_MAX_LAYER = "met4"
+PDN_MULTILAYER = 0
+
+[carrier]
+frame = "caravel"
+macro = "tiqora_macro"
+core = "tiqora_caravel_core"
+instance = "mprj"
+location_um = [40, 40]          # 40 um from each edge of the user area
+clock = "wb_clk_i"
+reset_n = ["!wb_rst_i"]
+# Same order as the Tiny Tapeout pins: ui_in on 8-15, uo_out on 16-23,
+# the QSPI Pmod (CS0 SD0 SD1 SCK SD2 SD3 CS1 CS2) on 24-31.
+pins = [
+  { pad = 8,  in = "gpio_in[0]" },
+  { pad = 9,  in = "gpio_in[1]" },
+  { pad = 10, in = "gpio_in[2]" },
+  { pad = 11, in = "gpio_in[3]" },
+  { pad = 12, in = "gpio_in[4]" },
+  { pad = 13, in = "gpio_in[5]" },
+  { pad = 14, in = "gpio_in[6]" },
+  { pad = 15, in = "gpio_in[7]" },
+  { pad = 16, out = "gpio_out[0]" },
+  { pad = 17, out = "gpio_out[1]" },
+  { pad = 18, out = "gpio_out[2]" },
+  { pad = 19, out = "gpio_out[3]" },
+  { pad = 20, out = "gpio_out[4]" },
+  { pad = 21, out = "gpio_out[5]" },
+  { pad = 22, out = "gpio_out[6]" },
+  { pad = 23, out = "gpio_out[7]" },
+  { pad = 24, out = "qspi_cs_flash_n", oe = "qspi_ctl_oe" },
+  { pad = 25, in = "qspi_sd_in[0]", out = "qspi_sd_out[0]", oe = "qspi_sd_oe[0]" },
+  { pad = 26, in = "qspi_sd_in[1]", out = "qspi_sd_out[1]", oe = "qspi_sd_oe[1]" },
+  { pad = 27, out = "qspi_sck", oe = "qspi_ctl_oe" },
+  { pad = 28, in = "qspi_sd_in[2]", out = "qspi_sd_out[2]", oe = "qspi_sd_oe[2]" },
+  { pad = 29, in = "qspi_sd_in[3]", out = "qspi_sd_out[3]", oe = "qspi_sd_oe[3]" },
+  { pad = 30, out = "qspi_cs_rama_n", oe = "qspi_ctl_oe" },
+  { pad = 31, out = "qspi_cs_ramb_n", oe = "qspi_ctl_oe" },
+]
+
+# The wrapper stays wiring only, as upstream: the core now fills the user
+# area with its pins facing the frame pins ([floorplan]), so each wrapper
+# wire is about the 40 um margin. With a 380 um core in one corner every
+# pad wire failed max slew and capacitance in the wrapper (v29 runs
+# 50621319678 and 50651592967). Repeaters in the wrapper were tried before
+# (runs 44647052370, 44649518757, Serial): Magic DRC reported 8789 errors
+# and LVS 2944 on the wrapper's rows, so the long wires are in the core
+# instead, where design repair buffers them.

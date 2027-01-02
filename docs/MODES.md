@@ -50,15 +50,26 @@ tests check this at the TRIG0 pin.
 
 | | Without modes | With modes | Source |
 |---|---|---|---|
-| sky130 cells | 6,047 | 8,755 | measured (main 2026-10-25, Yosys 0.33, `bash syn/area_sky130.sh` and `MODES=1 bash syn/area_sky130.sh`, with the cells this design's flow excludes (src/synth_exclude.cells) removed) |
-| sky130 cell area | 50,880 µm² | 70,679 µm² (+39%) | same |
+| sky130 cells | 6,099 | 8,813 | measured (main 3684851, 2026-10-27, Yosys 0.33, `bash syn/area_sky130.sh` and `MODES=1 bash syn/area_sky130.sh`, with the cells this design's flow excludes (src/synth_exclude.cells) removed) |
+| sky130 cell area | 50,965 µm² | 71,134 µm² (+40%) | same |
 | flip-flops | 1,191 | 1,225 (2 mode bits, 32 accumulator bits) | same |
 | MSET issue to commit | | 12 to 16 clocks over 29 switches | measured (v20 modes, `make -C test modes SEED=1`) |
 | MSET issue to next issue | | 28 to 32 clocks (ADDI: 18 at best) | same |
 
-At 70,679 µm² the modes build would be 62% of the 3x2 tile, against 44%
-without it, and it has never been through layout. That is the reason it is
-kept out of the tile. Most of the
+At 71,134 µm² the modes build would be 62% of the 3x2 tile, against 44%
+without it. That is the reason it is kept out of the tile. The full sky130
+chip has been through layout as its own hard macro, `sky130-macro-modes`
+(targets/README.md): 470 × 470 µm at 25 ns, 55/55 signoff gates and the
+routed netlist in lockstep with this build's RTL on `test/modes.hex`, every
+result slot and trap checked; worst setup slack +4.867 ns at max_ss_100C_1v60,
+utilisation 61.2%, with the capture glitch filter, the UART receive queue and
+periodic deadlines (measured, targets run 52117172551 on v39-period; at
+460 × 460 that build left one net over the fanout limit, run 52102080641;
++5.366 ns and 58.6% at 460 × 460 without periodic deadlines, targets run
+52079726827 on v37-uartfifo; +6.250 ns with the filter
+alone, targets run 51986057928 on v36-filter); +4.837 ns without the filter (targets run 51706009406 on
+v34-timing b495d97); +1.070 ns in targets run 51185039384 before the
+setup-margin change). Most of the
 added area is the eight 8×8 multipliers (four in `PMUL.B`, four in `TMAC`).
 
 ## From C

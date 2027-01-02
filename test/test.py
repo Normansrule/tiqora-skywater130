@@ -14,9 +14,15 @@
 import os
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import RisingEdge, ClockCycles, Timer
+from cocotb.triggers import RisingEdge, FallingEdge, ClockCycles, Timer
 
 CLK_NS = 20          # 50 MHz
+
+# Fixed offsets between a timestamp and the clock count since reset release
+# (the first rising edge after rst_n goes high is clock 0): measured on the
+# RTL, v27, make -C test TESTCASE=test_timebase_from_pins.
+CAP_OFFSET = 3       # a capture edge driven on clock n is stamped n + CAP_OFFSET
+TRIG_OFFSET = 1      # a deadline at tick t drives TRIG0 high on clock t - TRIG_OFFSET
 
 # After hardening the netlist has no u_soc / u_core / u_sync hierarchy, so the
 # gate-level run (make GATES=yes, Tiny Tapeout's gl_test job) must use pins
@@ -63,6 +69,65 @@ async def test_timebase_runs(dut):
     await ClockCycles(dut.clk, 100)
     b = int(now.value)
     assert b - a == 100, f"timebase moved {b - a} ticks in 100 clocks"
+
+
+@cocotb.test()
+async def test_timebase_from_pins(dut):
+    """The timebase advances one tick per clock, seen from the pins alone.
+
+    The self-test program reads the time (t0), arms TRIG0 at t0 + 400 and
+    parks; after the deadline it pops the oldest event and stores t0 and the
+    event in the PSRAM chip on the board. The testbench raises CAP1 on a clock
+    it chooses and counts clocks to the TRIG0 edge. Two timestamps the chip
+    wrote and two clock counts the board saw must differ by the same amount,
+    so this runs on the gate-level netlist, where test_timebase_runs cannot.
+    """
+    cocotb.start_soon(Clock(dut.clk, CLK_NS, "ns").start())
+    await reset(dut)
+
+    # Measured on the RTL (v27, make -C test): t0 is read near clock 224 and
+    # the core parks in TWAIT near clock 328, so an edge at clock 400 lands
+    # after the capture channels are enabled and before the deadline pops it.
+    EDGE, HOLD = 400, 20
+    n, trig_n, prev, halted = 0, None, 0, False
+    for _ in range(20000):
+        await RisingEdge(dut.clk)
+        n += 1
+        if n == EDGE:
+            dut.ui_in.value = 0x02          # CAP1 rises
+        elif n == EDGE + HOLD:
+            dut.ui_in.value = 0x00
+        # sample mid-cycle: at gate level (UNIT_DELAY) the pins settle a few
+        # nanoseconds after the edge, so 1 ns after it would read the old value
+        await FallingEdge(dut.clk)
+        uo = bits(dut.uo_out)
+        if (uo & 0x01) and not prev and trig_n is None:
+            trig_n = n
+        prev = uo & 0x01
+        if uo & 0x20:                       # HALT
+            halted = True
+            break
+
+    assert halted, "core never halted"
+    assert trig_n is not None, "TRIG0 never fired"
+    mem = dut.u_psram.mem
+    word = lambda a: sum(int(mem[a + i].value) << (8 * i) for i in range(4))
+    t0, ev = word(0), word(4)
+    assert (ev >> 31) == 0 and ((ev >> 28) & 7) == 1 and (ev >> 27) & 1, \
+        f"oldest event {ev:08x} should be a rising CAP1 capture"
+    ts = ev & 0x7FFFFFF
+    # Each stamp sits at a fixed pipeline offset from the clock count since
+    # reset; a timebase that skipped or repeated a tick anywhere in between
+    # moves one of them. The two points are ~220 clocks apart.
+    assert ts - EDGE == CAP_OFFSET, \
+        f"CAP1 rose on clock {EDGE}, stamped {ts}: offset {ts - EDGE}, not {CAP_OFFSET}"
+    assert (t0 + 400) - trig_n == TRIG_OFFSET, \
+        f"deadline {t0 + 400} drove TRIG0 on clock {trig_n}: offset " \
+        f"{t0 + 400 - trig_n}, not {TRIG_OFFSET}"
+    # the same thing as a rate: ticks between the stamps per clock between edges
+    ticks, clocks = (t0 + 400) - ts, trig_n - EDGE
+    assert ticks == clocks + TRIG_OFFSET - CAP_OFFSET, \
+        f"{ticks} ticks over {clocks} clocks"
 
 
 @cocotb.test()

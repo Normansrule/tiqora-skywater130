@@ -1,0 +1,11 @@
+# reset_pins.txt — what every output pin reads one clock into reset, from ANY
+# state of the whole chip. syn/formal/run.sh proves it with a SAT check over
+# two clocks of reset in which every flip-flop starts free: reachable or not
+# (a half-sent UART byte, a flash read in flight, a flipped bit). The values
+# are the power-up reset's; test/tb_reset.sv checks the same pins after
+# resets at six chosen moments, and this covers every moment.
+#
+# pin      value   meaning
+uo_out     8'h10   UART TX idles high, every flag and trigger low
+uio_out    8'hC1   flash and both RAM selects high, SCK and data low
+uio_oe     8'h00   no bidirectional pin driven while rst_n is low

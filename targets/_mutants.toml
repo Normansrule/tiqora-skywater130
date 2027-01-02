@@ -1,0 +1,122 @@
+# _mutants.toml — RTL mutants for `tapeout.py rtl-mutants` (make targets).
+#
+# Each entry breaks one line of target RTL, runs the lockstep bench
+# (`make -C test targets-bench`) and expects it to FAIL, then restores the
+# file. On top of these, rtl-mutants swaps two output pads of every carrier
+# in its generated core. A mutant that survives means the bench cannot see
+# that kind of wiring mistake.
+bench = ["make", "-s", "-C", "test", "targets-bench"]
+
+# Not a mutant: removing the reset gating of qspi_sd_oe. qspi_ctrl.sv
+# resets its state on the first clock of reset and drives sd_oe only in
+# PREFIX, write DATA and WSHIFT (lines 388-390), so the gate only matters
+# before the first clock edge, when the flops are X. Tried 2026-11-19: it
+# survives the bench, as it must. Kept in the RTL for power-up.
+
+[[mutant]]
+file = "src/targets/tiqora_macro.sv"
+find = "assign qspi_ctl_oe = ~rst;"
+replace = "assign qspi_ctl_oe = 1'b1;"
+why = "SCK and the chip selects are driven during reset"
+
+[[mutant]]
+file = "src/targets/tiqora_caravel_core.sv"
+find = "assign io_oeb[25] = ~m_qspi_sd_oe[0];"
+replace = "assign io_oeb[25] = m_qspi_sd_oe[0];"
+why = "a Caravel output enable loses its inversion"
+
+[[mutant]]
+file = "src/targets/tiqora_caravel_core.sv"
+find = "wire m_rst_n = ~wb_rst_i;"
+replace = "wire m_rst_n = wb_rst_i;"
+why = "Caravel reset polarity inverted"
+
+[[mutant]]
+file = "src/targets/tiqora_openframe_core.sv"
+find = "assign {gpio_dm2[24], gpio_dm1[24], gpio_dm0[24]} = 3'b110;"
+replace = "assign {gpio_dm2[24], gpio_dm1[24], gpio_dm0[24]} = 3'b001;"
+why = "an Openframe output pad left in input-only mode"
+
+[[mutant]]
+file = "src/targets/tiqora_openframe_core.sv"
+find = "wire m_rst_n = resetb_l & porb_l;"
+replace = "wire m_rst_n = porb_l;"
+why = "the Openframe reset pad is ignored"
+
+[[mutant]]
+file = "src/targets/openframe_project_wrapper.sv"
+find = "        .gpio_oeb(gpio_oeb),"
+replace = "        .gpio_oeb(),"
+why = "the wrapper drops the core's output enables"
+
+# The CPU / GPU / TPU modes macro (sky130-macro-modes). These lines are in
+# the RTL that both the reference and the macro are built from, so lockstep
+# alone cannot see them; the modes bench must catch each one through its
+# result slots and trap log, checked against sw/modes_model.py.
+[[mutant]]
+file = "src/accel/tp_simd.sv"
+find = "tp_pkg::GF3_ADDS: y[8*i +: 8] = s[8] ? 8'hFF : s[7:0];"
+replace = "tp_pkg::GF3_ADDS: y[8*i +: 8] = s[7:0];"
+why = "the GPU saturating add wraps instead"
+bench = ["make", "-s", "-C", "test", "targets-bench-modes"]
+
+[[mutant]]
+file = "src/accel/tp_mac.sv"
+find = "tp_pkg::UF3_MAC: acc <= acc + dot;"
+replace = "tp_pkg::UF3_MAC: acc <= dot;"
+why = "TMAC overwrites the TPU accumulator instead of adding to it"
+bench = ["make", "-s", "-C", "test", "targets-bench-modes"]
+
+[[mutant]]
+file = "src/core/tp_ncore.sv"
+find = "if (is_gpu) legal = (mode == tp_pkg::MODE_GPU) && (f7 == 7'h00);"
+replace = "if (is_gpu) legal = (f7 == 7'h00);"
+why = "a GPU instruction outside GPU mode runs instead of trapping as illegal"
+bench = ["make", "-s", "-C", "test", "targets-bench-modes"]
+
+[[mutant]]
+file = "src/core/tp_ncore.sv"
+find = "else if (state == S_XP && is_mx && f3 == tp_pkg::MF3_SET) mode <= ir[21:20];"
+replace = "else if (state == S_XP && is_mx && f3 == tp_pkg::MF3_SET) mode <= {ir[20], ir[21]};"
+why = "MSET swaps GPU and TPU: the CPU -> GPU -> TPU -> CPU switches go to the wrong mode"
+bench = ["make", "-s", "-C", "test", "targets-bench-modes"]
+
+# The watchdog and PWM macro (sky130-macro-periph). These lines are in the
+# RTL that both the reference and the macro are built from, so lockstep
+# alone cannot see them; the periph bench must catch each one through its
+# read-back slots, its count of watchdog resets, or sw/periph_model.py
+# replaying the trace of the macro's pins.
+[[mutant]]
+file = "src/periph/tp_wdog.sv"
+find = "assign bad_kick = en && kick_we && (wdata != KEY);"
+replace = "assign bad_kick = 1'b0;"
+why = "a wrong watchdog key is ignored instead of resetting the chip"
+bench = ["make", "-s", "-C", "test", "targets-bench-periph"]
+
+[[mutant]]
+file = "src/periph/tp_wdog.sv"
+find = "if (wdata[1]) fired <= 1'b0;"
+replace = "if (wdata[1]) fired <= fired;"
+why = "writing 1 to FIRED does not clear it"
+bench = ["make", "-s", "-C", "test", "targets-bench-periph"]
+
+[[mutant]]
+file = "src/periph/tp_pwm.sv"
+find = "out[i] <= (cnt < duty_a);"
+replace = "out[i] <= (cnt <= duty_a);"
+why = "a PWM output stays high one tick too long"
+bench = ["make", "-s", "-C", "test", "targets-bench-periph"]
+
+[[mutant]]
+file = "src/periph/tp_pwm.sv"
+find = "for (int i = NCH - 1; i >= 0; i--)"
+replace = "for (int i = 0; i < NCH; i++)"
+why = "channel 1 wins a pin both PWM channels name"
+bench = ["make", "-s", "-C", "test", "targets-bench-periph"]
+
+[[mutant]]
+file = "src/periph/tp_spi.sv"
+find = "if (phase[0]) begin"
+replace = "if (!phase[0]) begin"
+why = "the SPI master reads MISO at the end of even half periods"
+bench = ["make", "-s", "-C", "test", "targets-bench-periph"]

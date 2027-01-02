@@ -79,15 +79,57 @@ Three ways, as on the real chip:
 The emulated memories are smaller than the real ones: programs must fit in 32 KB of flash, and
 each RAM holds 64 KB (addresses wrap, so the stack at the top of RAM A still works).
 
+## Qualify your board, in one command
+
+The first real-board run should be the qualification, not the demo: it checks the board against
+the same transcript the simulation checks, and writes a report you can keep.
+
+```bash
+make bit-open-qualify    # or take the prebuilt build/qualify/tiqora_basys3_qualify.bit
+openFPGALoader -b basys3 build/qualify/tiqora_basys3_qualify.bit     # or Vivado's hardware manager
+pip install pyserial
+python3 qualify.py -p /dev/ttyUSB1 --bit build/qualify/tiqora_basys3_qualify.bit   # COM5 etc. on Windows
+```
+
+(With Vivado instead: `make image PROG=../../sw/examples/basys3_qualify.c && make bit && make prog`.
+In WSL2 the board's USB serial port reaches Linux through `usbipd`; running `qualify.py` from
+Windows Python with `-p COMn` avoids that.)
+
+`sw/examples/basys3_qualify.c` waits for the host, so nothing races the reset. `qualify.py` then:
+
+1. **link**: sends `t`; the board must answer with its timebase (if not: press BTNC, check the port)
+2. **checks**: sends `q`; the board prints C start-up results (.data, .bss, the stack, multiply and
+   divide, an indirect call), a 256-word external RAM test, an Xpulse wait, a software event through
+   the queue, a 5-pulse deadline train on LED 0, and the sticky LATE flag. The transcript must equal
+   `QUAL_EXPECT` in `qualify.py` character for character
+3. **clock**: two `t` readings 5 s apart, timed by your computer: the board's timebase must run at
+   50 MHz within 1% (a wrong clock divider or a wrong bitstream fails here)
+
+It prints PASS or FAIL per step, writes `qualify_report.md` (date, port, the bitstream's SHA-256, the
+whole transcript, each verdict) and exits 0 only if all three pass. Send that report back: it is the
+evidence that turns "nothing has run on a real board" into a measured result.
+
+Before a board: `make qualify-selftest` runs the checker against a simulated board, good and broken
+in seven ways (8 cases), and `make sim-qualify` runs `basys3_qualify.c` on the simulated board, driven
+the way `qualify.py` drives the real one, against the same `QUAL_EXPECT`, then captures BTNL and,
+in the middle of a second `q`, presses BTNC: the chip must boot again and repeat the whole transcript
+(15 checks, v27). Both run in `make -C test basys3-qualify`; `make -C test audit-mutants` breaks the
+program, the checker and the board's reset and must notice every one.
+`make netlist-qualify` runs the same program on the netlist the bitstream is placed from, board pins
+only, driven the same way (`open/tb_pins_qualify.sv`): 7 of 7 pass (v24, about 45 minutes). It needs
+the open-flow tools and `UNISIMS` (see `make netlist`).
+
 ## Simulation, before you have a board
 
 ```bash
-make sim          # the whole board design at 100 MHz: three runs, about five minutes
+make sim          # the whole board design at 100 MHz: five runs, about ten minutes
 ```
 
 1. the C self-test from emulated flash, with data and stack in emulated RAM: every character checked
 2. the bootloader over the USB serial pin, then the same program from emulated RAM
 3. the demo: a button press, a bouncing press reported once, and an echo
+4. the CPU, GPU, TPU, CPU program (`make sim-modes`)
+5. the board qualification program (`make sim-qualify`, above)
 
 All pass. `make resources` gives a Yosys estimate for the XC7A35T: about 1,800 LUTs (9%),
 750 flip-flops (2%) and 40 of 50 block RAMs (80%, nearly all of it the memory emulator).
@@ -111,5 +153,8 @@ LED 0 toggling every 40,000 ticks), and nothing has run on a real board.
 
 Verified here: Verilator lint of the whole FPGA design, the three board-level simulations above,
 Yosys synthesis for Artix-7, and the Tcl scripts' flow (run with stand-ins for Vivado's
-commands). Not yet run: Vivado itself and a real board — the first `make bit` and `make prog` are
-the real test. Report what they print.
+commands). `make bit-open` (no Vivado: Yosys, nextpnr-xilinx, prjxray) builds a bitstream and
+fails unless nextpnr checked the 50 MHz clock at 50 MHz; nextpnr ignores the XDC's
+`create_generated_clock`, so the open flow adds `create_clock -period 20` on the `clk50` net.
+Not yet run: Vivado itself and a real board. The first real test is the qualification above:
+load the bitstream, run `qualify.py`, and send back `qualify_report.md`.

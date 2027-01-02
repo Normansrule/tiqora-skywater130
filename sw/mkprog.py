@@ -72,6 +72,7 @@ def TADJ(rs1):           return R(OPC_CUSTOM0, 7, 0, 0, rs1, 0)
 def TRATE(rs1):          return R(OPC_CUSTOM0, 7, 1, 0, rs1, 0)
 def TCFG(rs1):           return R(OPC_CUSTOM0, 7, 2, 0, rs1, 0)
 def TPW(rs1):            return R(OPC_CUSTOM0, 7, 3, 0, rs1, 0)
+def TPER(rs1, rs2):      return R(OPC_CUSTOM0, 7, 4, 0, rs1, rs2)   # general builds only
 
 
 PROG = [

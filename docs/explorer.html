@@ -234,7 +234,7 @@ footer{padding:48px 0 64px;color:var(--muted);font-size:15px;border-top:1px soli
 #ifndef ONE_SECOND
 #define ONE_SECOND 50000000u                // timebase ticks per second at 50 MHz
 #endif
-void uart_putc(char c) { while (PERIPH[4] &amp; 1); PERIPH[3] = c; }   // UART_STAT, UART_DATA
+void uart_putc(char c) { while (PERIPH[4] &amp; 1) { } PERIPH[3] = c; }   // UART_STAT, UART_DATA
 int main(void) {
     // GPIO_SEL: 1 = the pin keeps its built-in function, 0 = it becomes GPIO.
     // Keep UART TX (uo_out[4]) and TRIG0 (uo_out[0]); uo_out[7] becomes a GPIO.
@@ -441,7 +441,7 @@ int main(void) {
   render(); show(I.find(x => x.n === 'TARM'), null);
 
   // ---------- area ----------
-  const AREA = {"Register file (15 x 32 bits)": 11285.8, "CPU core (nibble-serial RV32E)": 10157.2, "QSPI memory controller": 6226.0, "Deadline comparators": 5312.6, "Timebase + rate trim": 4539.4, "Timing unit control": 4383.0, "UART": 2706.3, "Event queue": 2528.7, "GPIO registers": 1402.6, "Bus": 1300.0, "Boot ROM (UART bootloader)": 1009.7, "Capture channels": 890.9};
+  const AREA = {"Register file (15 x 32 bits)": 11294.6, "CPU core (nibble-serial RV32E)": 10398.7, "QSPI memory controller": 6478.7, "Deadline comparators": 5549.1, "Timing unit control": 4376.7, "Timebase + rate trim": 4367.9, "UART": 2683.8, "Event queue": 2652.5, "GPIO registers": 1498.9, "Bus": 1332.5, "Boot ROM (UART bootloader)": 987.2, "Capture channels": 890.9};
   const COLS = ['--li','--met1','--gold','--poly','--gold','--poly','--met1','--diff','--diff','--muted','--li','--muted'];
   const max = Math.max(...Object.values(AREA));
   document.getElementById('bars').innerHTML = Object.entries(AREA).map(([k, v], i) =>

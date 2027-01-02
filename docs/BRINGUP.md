@@ -24,6 +24,35 @@ in an administrator PowerShell, `usbipd list`, then `usbipd bind --busid <id>` o
 
 That's all. A separate USB-to-UART adapter is optional (see "Full speed" below).
 
+## 0. One command: the bring-up ladder
+
+`tpboot.bringup()` does the whole of this page on its own and stops at the first step that fails,
+with that step's likely cause. Build the qualification program for the demo board's clock and copy
+both files over:
+
+```bash
+make -C sw demoboard                      # writes sw/qualify_demoboard.bin
+mpremote cp sw/demoboard/tpboot.py :tpboot.py
+mpremote cp sw/qualify_demoboard.bin :qualify.bin
+mpremote exec "import tpboot; tpboot.bringup('qualify.bin')"
+```
+
+| Rung | What it watches | Passing proves |
+|---|---|---|
+| 1 pins | TX, HALT, ILLEGAL, clocked and held in reset | the right project is selected, powered and in reset |
+| 2 bootrom | the boot ROM's `TP>` prompt | clock and the chip-to-board serial path |
+| 3 clock | the HEARTBEAT period (bit 23 of the timebase) | the chip runs within 1% of the requested clock |
+| 4 load | the byte sum and `K` after the program is sent | board-to-chip serial and QSPI RAM writes |
+| 5 program | the `q` transcript, against `fpga/basys3/qualify.py --expect` | C start-up, multiply and divide, RAM, Xpulse wait, the event queue, a pulse train |
+| 6 timebase | two `t` readings, against the board's microsecond counter | the timing unit counts true time |
+| 7 capture | `c`, then the board holds `ui_in[4]` high for 50 ms: two events come back | the capture path and the event queue; the edges are stamped the board's hold time apart |
+
+It ends with `BRING-UP PASSED: 7 of 7 rungs passed`, or names the rung it stopped at, the rungs it
+skipped and the likely cause. The same ladder runs, good and with a fault at each rung, against a
+simulated demo board (`make -C test bridge`), and the same program through the boot ROM at the RTL's
+pins (`make -C test demoboard`, where a pin held 5000 clocks comes back as two events exactly 5000 ticks
+apart). Neither is a measurement on silicon: there is no chip yet.
+
 ## 1. First power-up: is it alive?
 
 Select `tt_um_normansrule_tiqora` in the Tiny Tapeout Commander (or from the demo board's
@@ -73,7 +102,8 @@ counter wrap-around (`python3 sw/demoboard/test_tpboot.py`); the board-specific 
 calls and pin numbers, which come from the SDK's own pin map — can only be confirmed on a board.
 
 Trade-off: at 4.17 MHz your program runs 12× slower than at 50 MHz, and any timing constants
-in it scale the same way.
+in it scale the same way. Write them from `TP_TICKS_PER_SECOND` (in `sw/tp_io.h`) and build with
+`-DTP_CLK_HZ=4166400 -DTP_BAUD=9600`: a second stays a second, and `BAUD_DIV` stays 434.
 
 ### b. Full speed, with a USB-UART adapter
 

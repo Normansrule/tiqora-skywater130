@@ -1,0 +1,19 @@
+{
+  "note": "The README's opening banner, drawn by docs/tools/hero.py. Every number in these words must sit inside a cite string, and each cite must appear word for word in README.md.",
+  "eyebrow": "Open-source silicon · SkyWater sky130 · Tiny Tapeout",
+  "title": "Tiqora",
+  "word_hues": ["interface", "control", "compute", "timing"],
+  "tagline": "A RISC-V microcontroller the size of a grain of salt",
+  "tagline_lines": ["A RISC-V microcontroller", "the size of a grain of salt"],
+  "pills": [
+    {"text": "RV32E", "hue": "compute"},
+    {"text": "11 Xpulse timing instructions", "hue": "timing"},
+    {"text": "One 4-bit adder", "hue": "memory"},
+    {"text": "Tiny Tapeout 3 × 2 tiles", "hue": "pins"},
+    {"text": "QSPI · UART · GPIO", "hue": "interface"},
+    {"text": "Evidence on every number", "hue": "evidence"}
+  ],
+  "cite": ["11 Xpulse timing instructions", "4-bit adder", "Tiny Tapeout 3 × 2 tiles"],
+  "die_caption": "The die, with its measured cells",
+  "alt": "Tiqora, a RISC-V microcontroller the size of a grain of salt. Beside the name, the 3 × 2 tile die with every module packed by its measured cell area and coloured by category, and the TRIG0 pin rising on the recorded deadline tick."
+}

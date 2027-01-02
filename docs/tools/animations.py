@@ -37,7 +37,7 @@ def regfile():
     port = (f"<rect x='{x0-4}' y='{y0-10}' width='{CW+2}' height='{4*(CH+22)-2}' rx='9' fill='none' "
             f"stroke='{DIFF}' stroke-width='3'/>"
             f"<text x='{x0+CW/2-3}' y='{y0-20}' text-anchor='middle' fill='{DIFF}' font-size='14' font-weight='700'>read port</text>")
-    ph = "".join(f"<text class='p{k}{" still" if k == 0 else ""}' x='{x0 + 8*CW + 70}' y='{y0+95}' fill='{GOLD}' font-size='56' font-weight='800' {MONO}>{k}</text>"
+    ph = "".join(f"<text class='p{k}{' still' if k == 0 else ''}' x='{x0 + 8*CW + 70}' y='{y0+95}' fill='{GOLD}' font-size='56' font-weight='800' {MONO}>{k}</text>"
                  for k in range(8))
     css.append("".join(f"@keyframes q{k}{{0%,{k*12.5:.2f}%{{opacity:0}}{k*12.5+0.01:.2f}%,{(k+1)*12.5:.2f}%{{opacity:1}}{(k+1)*12.5+0.01:.2f}%,100%{{opacity:0}}}}"
                        f".p{k}{{animation:q{k} 8s infinite;opacity:0}}" for k in range(8)))

@@ -1,6 +1,6 @@
 // tb_basys3.sv — the whole Basys 3 design, simulated as the board runs it:
 // 100 MHz oscillator, switches, buttons, the USB serial pins, and the QSPI
-// memory emulated in block RAM. Three modes (+MODE=...):
+// memory emulated in block RAM. Modes (+MODE=...):
 //   selftest  the C self-test from emulated flash; its data and stack live
 //             in emulated RAM A. Every printed character is checked.
 //   boot      switch 7 up through reset: the bootloader prints TP>, the same
@@ -8,6 +8,9 @@
 //             runs there. Every printed character is checked.
 //   demo      basys3_demo.c: banner, a clean BTNL press and release, a
 //             bouncing BTNR press that must be reported once, and an echo.
+//   qualify   basys3_qualify.c, driven the way fpga/basys3/qualify.py drives
+//             the real board: the 'q' transcript must equal qualify.py's,
+//             including after BTNC resets the chip in the middle of a 'q'.
 //   modes     modes_demo.c: CPU -> GPU -> TPU -> CPU in one program. Checked
 //             here at the pins (HALT and ILLEGAL LEDs, the program's own
 //             accelerator-vs-C comparison); the transcript goes to
@@ -27,7 +30,7 @@ module tb_basys3;
     defparam dut.u_chip.u_soc.u_periph.DIV_RESET = BOOT_DIV;
 
     integer errors = 0, checks = 0;
-    task chk(input cond, input [8*80:1] msg);
+    task chk(input cond, input [8*120:1] msg);
         begin checks = checks + 1;
               if (cond) $display("  ok    %0s", msg); else begin errors = errors + 1; $display("  FAIL  %0s", msg); end end
     endtask
@@ -83,10 +86,12 @@ module tb_basys3;
               show; chk(got == SELFTEST, "every character the program printed matches"); end
     endtask
 
+    integer cyc50 = 0;
+    always @(posedge dut.clk50) cyc50 = cyc50 + 1;
     integer trig0_rises = 0;
     always @(posedge led[0]) if (dut.rst_n === 1'b1) trig0_rises = trig0_rises + 1;
 
-    reg [31:0] img [0:4095]; integer nw, k; reg [31:0] w; string mode;
+    reg [31:0] img [0:4095]; integer nw, k; reg [31:0] w, s1, s2; string mode;
     initial begin
         if (!$value$plusargs("MODE=%s", mode)) mode = "selftest";
         $display("\n=== Tiqora on the Basys 3 (simulated board: %0s) ===", mode);
@@ -103,7 +108,16 @@ module tb_basys3;
             nw = 0; while (nw < 4096 && img[nw] !== 32'hxxxx_xxxx) nw = nw + 1;
             rx_n = 0;
             for (k = 0; k < 4; k = k + 1) send((4 * nw) >> (8 * k), BOOT_DIV);
-            for (int i = 0; i < nw; i++) begin w = img[i]; for (k = 0; k < 4; k = k + 1) send(w[8*k +: 8], BOOT_DIV); end
+            s1 = 0; s2 = 0;
+            for (int i = 0; i < nw; i++) begin
+                w = img[i];
+                for (k = 0; k < 4; k = k + 1) begin
+                    send(w[8*k +: 8], BOOT_DIV);
+                    s1 = s1 + w[8*k +: 8]; s2 = s2 + s1;
+                end
+            end
+            // check word: the boot ROM runs nothing unless it matches
+            for (k = 0; k < 4; k = k + 1) send({s2[15:0], s1[15:0]} >> (8 * k), BOOT_DIV);
             wait_for("K", 200000);
             chk(rx_n >= 2 && rx_buf[1] == "K", "program accepted (checksum + K)");
             repeat (12 * BOOT_DIV) @(posedge dut.clk50);
@@ -124,6 +138,79 @@ module tb_basys3;
             fd = $fopen("modes_uart.txt", "w");
             for (int i = 0; i < rx_n && i < 4096; i++) $fwrite(fd, "%c", rx_buf[i]);
             $fclose(fd);
+        end else if (mode == "qualify") begin : qual
+            // basys3_qualify.c driven as fpga/basys3/qualify.py drives the board.
+            // +EXPECT= names the transcript qualify.py --expect writes.
+            string want, got, fn; integer fd, c, ta, tb2, ca, cb2; reg [7:0] cb;
+            want = "";
+            if (!$value$plusargs("EXPECT=%s", fn)) fn = "qual_expect.txt";
+            fd = $fopen(fn, "r");
+            chk(fd != 0, "the expected transcript file opens");
+            if (fd != 0) begin c = $fgetc(fd); while (c != -1) begin cb = c; want = {want, string'(cb)}; c = $fgetc(fd); end $fclose(fd); end
+            wait_for("QUAL ready\n", 600000);
+            chk(printed("QUAL ready\n"), "the program announces itself before the host speaks");
+            rx_n = 0; send("t", PROG_DIV); wait_for("\n", 100000);
+            chk(rx_n > 2 && rx_buf[0] == 8'h74 && rx_buf[1] == 8'h20, "'t' answers with the timebase");
+            rx_n = 0; send("q", PROG_DIV); wait_for("done\n", 3000000);
+            got = ""; for (int i = 0; i < rx_n && i < 4096; i++) got = {got, string'(rx_buf[i])};
+            show;
+            chk(got == want, "every character of the 'q' transcript matches qualify.py's");
+            chk(trig0_rises == 5, "LED 0 (TRIG0 pin) pulsed exactly five times for the train");
+            // two 't' readings 200,000 chip clocks apart, as the host's clock check
+            // does: the board's answer is compared with the clocks between the sends
+            rx_n = 0; send("t", PROG_DIV); ca = cyc50; wait_for("\n", 100000);
+            ta = 0; for (int i = 2; i < rx_n && rx_buf[i] != 8'h0a; i++) ta = ta * 10 + (rx_buf[i] - 8'd48);
+            while (cyc50 - ca < 200000) @(posedge dut.clk50);
+            rx_n = 0; send("t", PROG_DIV); cb2 = cyc50; wait_for("\n", 100000);
+            tb2 = 0; for (int i = 2; i < rx_n && rx_buf[i] != 8'h0a; i++) tb2 = tb2 * 10 + (rx_buf[i] - 8'd48);
+            $display("        t readings %0d and %0d: %0d ticks apart, sent %0d clocks apart", ta, tb2, tb2 - ta, cb2 - ca);
+            chk(tb2 - ta >= cb2 - ca - 1000 && tb2 - ta <= cb2 - ca + 1000, "two 't' readings are the clocks between the sends apart (within one polling loop, 1000)");
+            rx_n = 0; send("x", PROG_DIV); wait_for("\n", 100000);
+            chk(printed("? 78\n"), "an unknown command byte is answered with its hex");
+            // 'c': BTNL (ui_in[4]) held for a known number of chip clocks; the two
+            // events must come back stamped exactly that many ticks apart
+            begin : cap
+                integer cr, cf, hold; string cs, num;
+                hold = 3000;
+                rx_n = 0; send("c", PROG_DIV); wait_for("c ready\n", 100000);
+                chk(printed("c ready\n"), "'c' arms capture on BTNL (ui_in[4]) and answers c ready");
+                repeat (500) @(posedge dut.clk50);
+                @(posedge dut.clk50); #1 btnL = 1;
+                repeat (hold) @(posedge dut.clk50);
+                #1 btnL = 0;
+                wait_for("c done 2\n", 400000); repeat (40 * PROG_DIV) @(posedge dut.clk50);
+                cs = ""; for (int i = 0; i < rx_n && i < 4096; i++) cs = {cs, string'(rx_buf[i])};
+                cr = -1; cf = -1;
+                for (int i = 0; i + 6 <= cs.len(); i++) begin
+                    if (cs.substr(i, i + 5) == "cap R ") begin num = cs.substr(i + 6, cs.len() - 1); cr = num.atoi(); end
+                    if (cs.substr(i, i + 5) == "cap F ") begin num = cs.substr(i + 6, cs.len() - 1); cf = num.atoi(); end
+                end
+                $display("        capture: %0s", cs);
+                chk(printed("c done 2\n") && cr >= 0 && cf >= 0 && cs.len() > 0 && printed("cap R ") && !printed("cap ?"),
+                    "a rising and a falling event on channel 4, and nothing else");
+                chk(cf - cr == hold, "the events are stamped exactly the clocks BTNL was held apart");
+            end
+            // reset fault: btnC pressed in the middle of a second 'q', while the
+            // pulse train drives TRIG0 and the UART is part-way through the
+            // transcript; the emulated RAMs stay in QPI mode across it, as real
+            // parts do. The chip must come back and qualify again, every character.
+            begin : rst_fault
+                integer n;
+                rx_n = 0; trig0_rises = 0; send("q", PROG_DIV);
+                n = 0; while (trig0_rises == 0 && n < 3000000) begin @(posedge dut.clk50); n = n + 1; end
+                chk(trig0_rises == 1, "a second 'q' starts its pulse train");
+                @(posedge clk); #1 btnC = 1;
+                repeat (200) @(posedge dut.clk50);
+                chk(led[15] === 1'b0 && led[7:0] === 8'h10, "while BTNC is held: chip in reset, TX high and every flag LED low");
+                #1 btnC = 0;
+                rx_n = 0; trig0_rises = 0;
+                wait_for("QUAL ready\n", 600000);
+                chk(printed("QUAL ready\n"), "after BTNC the program boots again from flash and announces itself");
+                rx_n = 0; send("q", PROG_DIV); wait_for("done\n", 3000000);
+                got = ""; for (int i = 0; i < rx_n && i < 4096; i++) got = {got, string'(rx_buf[i])};
+                chk(got == want, "the whole 'q' transcript matches again after the reset");
+                chk(trig0_rises == 5, "and LED 0 pulses exactly five times again");
+            end
         end else begin
             wait_for("type something.\n", 600000);
             chk(printed("Tiqora on Basys 3"), "demo banner on the USB serial port");

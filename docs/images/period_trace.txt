@@ -1,0 +1,15 @@
+ch 0 rise 110 armed 1 late 0
+ch 1 rise 130 armed 1 late 0
+ch 0 rise 160 armed 1 late 0
+ch 1 rise 200 armed 1 late 0
+ch 0 rise 210 armed 1 late 0
+ch 0 rise 260 armed 1 late 0
+ch 1 rise 270 armed 1 late 0
+ch 0 rise 310 armed 1 late 0
+ch 1 rise 340 armed 1 late 0
+ch 0 rise 360 armed 0 late 0
+ch 1 rise 410 armed 1 late 0
+ch 0 rise 435 armed 1 late 1
+ch 0 rise 467 armed 1 late 1
+ch 1 rise 480 armed 1 late 1
+ch 0 rise 507 armed 1 late 1
