@@ -9,9 +9,9 @@
           "state": "done",
           "evidence": {
             "label": "measured",
-            "version": "main 3684851, 2026-10-27",
+            "version": "main fd2b9d9, 2027-01-02",
             "command": "make -C test sim",
-            "result": "495 checks in 18 suites, plus 6 cocotb tests"
+            "result": "2,110 checks in 35 suites, plus 7 cocotb tests"
           }
         },
         {

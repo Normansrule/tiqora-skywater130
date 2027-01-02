@@ -16,7 +16,7 @@ Order matters. Do not skip to step 4.
 | Flip-flops | **1,191** flattened | `yosys -s syn/synth_check.ys`, exact (main 3684851, Yosys 0.33, 2026-10-27) |
 | Generic cells before technology mapping | 7,416 | same run |
 | Latches inferred | **0** | the `select -assert-none t:$dlatch` in that script |
-| Self-checking simulation assertions | 495 in 18 suites, all passing | `cd test && make sim` (main 3684851, 2026-10-27) |
+| Self-checking simulation assertions | 2,110 in 35 suites, all passing | `cd test && make sim` (main fd2b9d9, 2027-01-02) |
 | Verilator `-Wall` | clean | `cd test && make lint` |
 
 If your synthesis run disagrees with the flip-flop count by more than a few,
@@ -61,7 +61,7 @@ design, it will simulate perfectly and then fail to harden.
 ```bash
 cd test
 make lint         # Verilator -Wall, must be clean
-make sim          # 495 checks across eighteen suites, plus the recorded tour
+make sim          # 2,110 checks across 35 suites, the recorded tour included
 make area         # real sky130 area: cells, flip-flops, fit per tile size
 cd ..
 ```
@@ -280,7 +280,7 @@ skipped.
 ## Step 7 — before you submit
 
 - [ ] `make lint` clean
-- [ ] `make sim` — 495 checks passing, plus the recorded tour (15)
+- [ ] `make sim` — 2,110 checks passing, the recorded tour included
 - [ ] `make area` — area and flip-flop count as expected
 - [ ] Hardening completes with no DRC and no LVS violations
 - [ ] Setup worst negative slack positive at the clock in `info.yaml`

@@ -40,7 +40,7 @@ From `docs/progress.json` (the same source as the README's progress table). Only
 
 | Milestone | Step | State | Evidence or next step |
 |---|---|---|---|
-| FPGA simulation | core and SoC RTL suites | ![done](images/badges/done.svg) | 495 checks in 18 suites, plus 6 cocotb tests; ![measured](images/badges/measured.svg) (main 3684851, 2026-10-27, `make -C test sim`) |
+| FPGA simulation | core and SoC RTL suites | ![done](images/badges/done.svg) | 2,110 checks in 35 suites, plus 7 cocotb tests; ![measured](images/badges/measured.svg) (main fd2b9d9, 2027-01-02, `make -C test sim`) |
 | FPGA simulation | official RISC-V tests (RV32E) | ![done](images/badges/done.svg) | 37/37; ![measured](images/badges/measured.svg) (main 3684851, 2026-10-27, `make -C test act`) |
 | FPGA simulation | whole Basys 3 design in simulation | ![done](images/badges/done.svg) | 33 checks across 5 programs; ![measured](images/badges/measured.svg) (v23, 2026-12-12, `make -C fpga/basys3 sim`) |
 | CPU / GPU / TPU modes | Python model, directed, random and mutant tests | ![done](images/badges/done.svg) | 230 checks, seeds 1 to 6; 8 of 8 mutants caught; ![measured](images/badges/measured.svg) (v20 modes, 2026-10-18, `make -C test modes SEED=1`) |

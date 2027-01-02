@@ -111,7 +111,7 @@ The links above are the GitHub Pages copy, published by `.github/workflows/pages
 | **Logic timing** | 8.98 ns worst path at the slow corner against 20 ns (estimate before wires, `make timing`, branch timing-speed-2 6966205; was 12.45 ns on main 3684851); routed: +7.82 ns typical, +1.15 ns at the worst slow corner (measured, GitHub run 50600021640, branch v29-slew c09e59f; +2.86 ns before the slew repair, run 43126414733) |
 | **Area** | 50,965 µm² of standard cells, 44% of the 3 × 2 die (measured, `make area`, Yosys 0.33, main 3684851, 2026-10-27, with the cells this design's flow excludes (src/synth_exclude.cells) removed; before placement) |
 | **Cost** | 3 × 2 Tiny Tapeout tiles = 420 € (70 € a tile, the price this README has always used) |
-| **Verification** | 495 checks in 18 suites and 6 cocotb tests on RTL; the official RISC-V tests 37/37; cocotb on a sky130 gate netlist (measured, main 3684851, 2026-10-27) |
+| **Verification** | 2,110 checks in 35 suites and 7 cocotb tests on RTL; the official RISC-V tests 37/37 (measured, main fd2b9d9, 2027-01-02); cocotb on a sky130 gate netlist |
 
 **Contents:** [Status](#status) · [Quick start](#quick-start) · [What it looks like](#what-it-looks-like) · [How small?](#how-small) · [Pinout](#pinout) · [Inside](#inside) · [Memory map](#memory-map) · [Instruction set](#instruction-set) · [Try it today, on the simulated chip](#try-it-today-on-the-simulated-chip) · [Run it on an FPGA today: Digilent Basys 3](#run-it-on-an-fpga-today-digilent-basys-3) · [Using it](#using-it) · [Verification](#verification) · [Design](#design) · [Repository](#repository) · [Maintainer](#maintainer)
 
@@ -121,7 +121,7 @@ Where the Tiny Tapeout tile stands on the way to silicon. Each rung needs the on
 
 | Stage | State | Evidence |
 |---|---|---|
-| RTL tested | ✅ done | 495 checks, 6 cocotb tests, official RISC-V tests 37/37, recorded tour 15/15 (`make -C test sim`, `make -C test act`; main 3684851, 2026-10-27) |
+| RTL tested | ✅ done | 2,110 checks in 35 suites (the recorded tour included), 0 failures, 7 cocotb tests, official RISC-V tests 37/37 (`make -C test sim`, `make -C test act`; main fd2b9d9, 2027-01-02). At main 3684851 (2026-10-27) it was 495 checks in 18 suites and 6 cocotb tests |
 | Formally checked | ✅ done | 17 proofs. 9 bounded 8 clocks from reset then 4-induction (timebase, deadline comparator armed and free-running, event queue, capture lanes plain and with the glitch filter, rotating register file, the UART's 8N1 framing: transmit at every divisor, receive against a ghost sender). 5 by Yosys SAT temporal induction: the QSPI bus at its pins against a ghost flash and RAM (never both selected, no bus fight, the right command, address and dummy clocks, the word read is the one asked for, streamed fetches never misaligned), TWAIT leaving on its exact tick, wrap-safe (with and without the modes), the TPU accumulator and the mode switch. 2 combinational SAT proofs: the GPU byte lanes and the TPU's signed byte products, for every input. And the whole chip's reset at the pins from any state (a SAT check over two clocks of reset with every flip-flop free). 47 of 47 mutants caught, each by a failing proof (`make -C test formal formal-mutants`; v28, 2026-12-20, Yosys 0.33, z3 4.8.12). The QSPI proof found a real defect: a store to a flash address drove the data lines after the flash's dummy clocks, where the flash drives them; now the store is dropped and the lines are left to the flash (+3.7 µm² block area, measured v28, `python3 docs/tools/atlas.py --area`, Yosys 0.33). 5 speed rewrites proven equivalent to the plain logic they replaced (`make -C test equiv`; branch datasheet on blueprint 58c97dc, 2026-11-28) |
 | Synthesized | ✅ done | 50,965 µm², 1,191 flip-flops, 6,099 cells (`make -C test area`); gate-level simulation 5 pass, 1 skipped by design (`make -C test gl`; main 3684851, Yosys 0.33, 2026-10-27) |
 | Placed and routed | ✅ done | 3 × 2, placement density 50: the `gds` and `precheck` workflows pass on `main` (GitHub run 40431523830, LibreLane 3.0.14, commit 3684851; the flow reports DRC, LVS and antenna passed); gate-level cocotb on that netlist passes (`gl_test`, same run) |
@@ -139,7 +139,7 @@ Where Tiqora stands on the way to silicon. Every ✅ and 🔄 below names the ve
 
 | Milestone | Progress | Step | State | Evidence or next step |
 |---|---|---|---|---|
-| **FPGA simulation** | `██████████` 3/3 | core and SoC RTL suites | ✅ | 495 checks in 18 suites, plus 6 cocotb tests; measured (main 3684851, 2026-10-27, `make -C test sim`) |
+| **FPGA simulation** | `██████████` 3/3 | core and SoC RTL suites | ✅ | 2,110 checks in 35 suites, plus 7 cocotb tests; measured (main fd2b9d9, 2027-01-02, `make -C test sim`) |
 |  |  | official RISC-V tests (RV32E) | ✅ | 37/37; measured (main 3684851, 2026-10-27, `make -C test act`) |
 |  |  | whole Basys 3 design in simulation | ✅ | 33 checks across 5 programs; measured (v23, 2026-12-12, `make -C fpga/basys3 sim`) |
 | **CPU / GPU / TPU modes** | `████████░░` 4/5 | Python model, directed, random and mutant tests | ✅ | 230 checks, seeds 1 to 6; 8 of 8 mutants caught; measured (v20 modes, 2026-10-18, `make -C test modes SEED=1`) |
@@ -823,7 +823,7 @@ read every line of, down to the transistors, with a timing unit most microcontro
 | `make mcu` | the chip as a microcontroller: C from flash talks to a host over the UART both ways, reads and drives pins, fires a trigger on an exact tick, timestamps an input edge, uses RAM | 16 |
 | `make apps` | `sw/tp_apps.h` at the pins: a 1,000-tick wave measured to the tick (period, 30% duty, zero spread), 16-pulse trains on exact ticks at 600 ticks and at the documented minimum, a too-short train reported late, a too-fast wave reported as a lost edge | 20 |
 | `make reset` | a one-clock reset in the middle of work (a UART byte, a flash stream, a RAM write, an armed deadline, a trigger pulse, a queued event): pins back at power-up values, timing unit cleared, the chip boots again, then a full run | 45 |
-| `make act` | **the official RISC-V architecture tests** (riscv-arch-test, RV32E): signatures vs the golden model, run from RAM | **37 / 37** (main 3684851, 2026-10-27) |
+| `make act` | **the official RISC-V architecture tests** (riscv-arch-test, RV32E): signatures vs the golden model, run from RAM | **37 / 37** (main fd2b9d9, 2027-01-02) |
 | `make bridge` | the demo-board bridge vs a simulated chip: jitter, ±2% clock error, counter wrap, the check word | 12 |
 | `make -C ../fpga/basys3 sim` | the whole Basys 3 design at 100 MHz: C from emulated flash, the bootloader over USB serial, the button demo, the CPU/GPU/TPU program, the board qualification program driven as `qualify.py` drives a board | 33 |
 | `make basys3-qualify` | `qualify.py` against a simulated board, good and broken in seven ways, then `make sim-qualify` (capture on BTNL, and BTNC pressed mid-qualification) | 8 + 15 (v27, 2026-12-18) |
@@ -840,7 +840,7 @@ read every line of, down to the transistors, with a timing unit most microcontro
 | `make equiv` | formal proofs (Yosys SAT, k-induction, and equiv_induct for the operand select) that the timing unit's three speed rewrites, the timebase carry look-ahead, the stored deadline − 1 and the late operand select, behave exactly like the plain versions they replaced; 3 mutants each caught | proven (Yosys 0.70, branch timing-speed-2, 2026-11-02); needs a native Yosys, so not part of `make sim` |
 | Tiny Tapeout pre-flight | CI's own project checker (TinyTapeout/tt-gds-action/precheck) on the routed 3x2 layout | passes (main 3684851, GitHub run 40431523830) |
 | `make timing` | critical-path estimate from real sky130 cell delays | 8.98 ns / 20 ns at the slow corner, 4.68 ns typical, estimate before wires (branch timing-speed-2 6966205, 2026-11-02) |
-| `make` (cocotb) | from the pins only: firmware printing over the UART, the boot strap | 6 |
+| `make` (cocotb) | from the pins only: firmware printing over the UART, the boot strap | 7 (main fd2b9d9, 2027-01-02) |
 | `make gl` | the same cocotb tests on a netlist synthesized to sky130 cells (`make GATES=yes` on the post-layout one) | 6 + 1 skipped (v27, Yosys 0.33, 2026-12-18) |
 | `tpload.py selftest` | the PC-side loader: framing, check word, error cases | 13 |
 | `make lint` | Verilator `-Wall`, no waivers | clean |
