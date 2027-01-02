@@ -31,7 +31,7 @@ delay are separate matters), and can be disciplined to an external reference.
 | **Logic timing** | 12.45 ns worst path at the slow corner against 20 ns (estimate before wires, `make timing`, main 3684851, 2026-10-27) |
 | **Area** | 50,965 µm² of standard cells, 44% of the 3 × 2 die (measured, `make area`, Yosys 0.33, main 3684851, 2026-10-27, with the cells this design's flow excludes (src/synth_exclude.cells) removed; before placement) |
 | **Cost** | 3 × 2 Tiny Tapeout tiles = 420 € (70 € a tile) |
-| **Verification** | 495 checks in 18 suites and 6 cocotb tests on RTL; the official RISC-V tests 37/37; cocotb on a sky130 gate netlist (measured, main 3684851, 2026-10-27) |
+| **Verification** | 2,110 checks in 35 suites and 7 cocotb tests on RTL; the official RISC-V tests 37/37 (measured, main fd2b9d9, 2027-01-02); cocotb on a sky130 gate netlist |
 
 
 ## Status
@@ -40,7 +40,7 @@ Each row names the revision it applies to and how it was measured.
 
 | | |
 |---|---|
-| ✅ **RTL simulation (main 3684851, 2026-10-27)** | 495 checks across eighteen suites, including 230 for the CPU, GPU and TPU modes (`cd test && make sim`), plus 6 cocotb tests from the pins only |
+| ✅ **RTL simulation (main fd2b9d9, 2027-01-02)** | 2,110 checks across 35 suites, including 230 for the CPU, GPU and TPU modes (`cd test && make sim`), plus 7 cocotb tests from the pins only |
 | ✅ **README example (main 3684851, 2026-10-27)** | the minimal program below, compiled verbatim from this file, run from flash and RAM: one 8-tick pulse at the TRIG0 pin (`make readme`) |
 | ✅ **Software (main 3684851, 2026-10-27)** | Clang-compiled C, the UART bootloader, `printf`, software SPI, all run on the simulated chip |
 | ✅ **FPGA, simulated (main 3684851, 2026-10-27)** | the whole Digilent Basys 3 design at 100 MHz: 26 checks over four programs, including the CPU, GPU, TPU mode demo (`make -C fpga/basys3 sim`) |

@@ -19,8 +19,8 @@ point elsewhere with `PDK_ROOT=` or `LIB=`.
 
 ```bash
 cd ~/tiqora-skywater130/test
-make sim        # all eighteen self-checking suites, 495 checks (230 of them the CPU/GPU/TPU modes), plus the docs and shared-file checks
-make            # the cocotb tests, from the pins only (6 tests)
+make sim        # all 35 self-checking suites, 2,110 checks (230 of them the CPU/GPU/TPU modes), plus the docs and shared-file checks
+make            # the cocotb tests, from the pins only (7 tests)
 make lint       # Verilator -Wall, no waivers
 make warnings   # lint, plus Yosys synthesis with zero warnings (needs Yosys)
 make gcc        # the C self-test built with a stock GNU RISC-V GCC: same output on the RTL as the Zig build

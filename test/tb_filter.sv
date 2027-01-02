@@ -35,6 +35,10 @@ module tb_filter;
         else begin $display("  FAIL  %s", msg); errors = errors + 1; end
     endtask
 
+    // trace state (see +TRACE below); declared before hi_for, which sets it:
+    // Icarus 13, used by Tiny Tapeout's gl_test, rejects use before declaration
+    integer tf = 0, pulse_id = 0, tcyc = 0;
+
     task automatic hi_for(input integer n, input logic want);
         integer evts0;
         evts0 = evts;
@@ -52,7 +56,6 @@ module tb_filter;
     // +TRACE=file: one line per clock while a test pulse is on its way, with
     // the pin, the synchronizer output, the filtered level and the capture
     // event (docs/tools/filter_wave.py draws docs/images/filter_wave.svg)
-    integer tf = 0, pulse_id = 0, tcyc = 0;
     string tname;
     initial if ($value$plusargs("TRACE=%s", tname)) tf = $fopen(tname, "w");
     always @(posedge clk) if (tf != 0 && pulse_id != 0) begin
