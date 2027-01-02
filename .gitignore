@@ -85,3 +85,4 @@ test/spi_trace.txt
 test/pwm_trace.txt
 test/wdog_trace.txt
 test/latency_trace.txt
+test/icache_*.txt

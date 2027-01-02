@@ -43,6 +43,25 @@
 `else
 `define TP_FILTW 0
 `endif
+// Instruction cache (in src/bus/tp_bus.sv): 8 one-word lines in the general
+// builds, between the core's fetch port and tp_bus. The tile has none, and
+// without either define the bus is wired to the core exactly as before.
+`ifdef TIQORA_MODES
+`define TP_ICACHE 8
+`elsif TIQORA_PERIPH_PLUS
+`define TP_ICACHE 8
+`endif
+`ifdef TP_ICACHE
+`define TP_BI_REQ    bi_req
+`define TP_BI_READY  bi_ready
+`define TP_BI_RVALID bi_rvalid
+`define TP_BI_RDATA  bi_rdata
+`else
+`define TP_BI_REQ    imem_req
+`define TP_BI_READY  imem_ready
+`define TP_BI_RVALID imem_rvalid
+`define TP_BI_RDATA  imem_rdata
+`endif
 
 module tp_soc
 #(
@@ -148,14 +167,35 @@ module tp_soc
         );
     end endgenerate
 
+`ifdef TP_ICACHE
+    logic        bi_req, bi_ready, bi_rvalid;
+    logic [31:0] bi_rdata;
+    tp_icache #(.LINES(`TP_ICACHE)) u_icache (
+        .clk     (clk),
+        .rst     (`TP_RST_CORE),
+        .c_req   (imem_req),
+        .c_addr  (imem_addr),
+        .c_ready (imem_ready),
+        .c_rvalid(imem_rvalid),
+        .c_rdata (imem_rdata),
+        .b_req   (bi_req),
+        .b_ready (bi_ready),
+        .b_rvalid(bi_rvalid),
+        .b_rdata (bi_rdata),
+        .d_req   (dmem_req),
+        .d_we    (dmem_we),
+        .d_addr  (dmem_addr)
+    );
+`endif
+
     tp_bus u_bus (
         .clk        (clk),
         .rst        (`TP_RST_CORE),
-        .imem_req   (imem_req),
+        .imem_req   (`TP_BI_REQ),
         .imem_addr  (imem_addr),
-        .imem_ready (imem_ready),
-        .imem_rvalid(imem_rvalid),
-        .imem_rdata (imem_rdata),
+        .imem_ready (`TP_BI_READY),
+        .imem_rvalid(`TP_BI_RVALID),
+        .imem_rdata (`TP_BI_RDATA),
         .dmem_req   (dmem_req),
         .dmem_addr  (dmem_addr),
         .dmem_we    (dmem_we),
@@ -327,4 +367,9 @@ module tp_soc
 endmodule : tp_soc
 `undef TP_RST_CORE
 `undef TP_FILTW
+`undef TP_ICACHE
+`undef TP_BI_REQ
+`undef TP_BI_READY
+`undef TP_BI_RVALID
+`undef TP_BI_RDATA
 `undef TP_BOOT_PIN

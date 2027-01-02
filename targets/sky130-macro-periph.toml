@@ -35,8 +35,10 @@ io_delay_pct = 20
 # 56.3% from 37.0% (run 51185039384); at those ratios this die places near
 # 58 to 63% (estimate), under the 70% signoff cap. Measured: 63.3%
 # (LibreLane 3.0.14, run 51469587577, b3068f5; 60.9% without the SPI
-# master, run 51456486189).
-die_um = [420, 420]
+# master, run 51456486189). The instruction cache (v48) adds 18,717 um2
+# synthesised (73,659 -> 92,376 um2 for the whole PERIPH_PLUS chip,
+# syn/area_sky130.sh, Yosys 0.33), so the die grows to 460 x 460.
+die_um = [460, 460]
 density_pct = 50
 max_util_pct = 45
 

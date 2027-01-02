@@ -81,7 +81,7 @@ COCOTB_TEST_MODULES = test
 .PHONY: period period-tile period-modes period-periph uartq uartq-tile uartq-modes uartq-periph filter-tile filter-modes filter-periph filter coverage gcc formal formal-mutants equiv warnings tour modes modes-lint periph periph-lint sim lint synth area unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge timing run act gl printf spi pytools readme latency cpi adjust shared syncref syncdiff docs prog clean-sim explorer targets targets-bench targets-gl blueprint basys3-qualify demoboard review timebase-pins
 .PHONY: views views-lockstep views-page views-mutants views-memlat
 
-sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge demoboard printf spi readme latency cpi adjust modes periph filter uartq period tour shared syncref syncdiff docs
+sim: unit soc isa isarand stress wrap unmapped xpulse boot wake c mcu apps reset bridge demoboard printf spi readme latency cpi icache adjust modes periph filter uartq period tour shared syncref syncdiff docs
 	@echo ""
 	@echo "all testbenches finished — check for FAILED above"
 
@@ -470,13 +470,16 @@ timing:
 # Run any C program on the simulated chip: make run PROG=path/to/file.c
 # Every file is named after the program, so several runs can go at once.
 PROG ?= ../sw/examples/hello.c
+# RUNDEFS=-DTIQORA_PERIPH_PLUS RUNRTL='$(PLUS_RTL)' runs it on a general build.
+RUNDEFS ?=
+RUNRTL ?= $(RTL)
 RUNTAG = $(basename $(notdir $(PROG)))
 run: pytools $(PROG)
 	$(ZCC) $(CFLAGS_C) -T ../sw/link.ld -Wl,--gc-sections -o run_$(RUNTAG).elf ../sw/crt0.S ../sw/lib/rt.c ../sw/lib/tp_printf.c $(PROG)
 	python3 ../sw/rv32e_check.py run_$(RUNTAG).elf
 	$(ZOBJ) -O binary run_$(RUNTAG).elf run_$(RUNTAG).bin
 	python3 -c "d=open('run_$(RUNTAG).bin','rb').read();d+=b'\0'*((-len(d))%4);print('\n'.join('%08x'%int.from_bytes(d[i:i+4],'little') for i in range(0,len(d),4)))" > run_$(RUNTAG).hex
-	@iverilog -g2012 -o tb_run_$(RUNTAG).vvp -s tb_run $(RTL) qspi_model.sv tb_run.sv > tb_run_$(RUNTAG).log 2>&1 || \
+	@iverilog -g2012 $(RUNDEFS) -o tb_run_$(RUNTAG).vvp -s tb_run $(RUNRTL) qspi_model.sv tb_run.sv > tb_run_$(RUNTAG).log 2>&1 || \
 	  { echo '--- iverilog failed to build the run bench:'; grep -v 'sorry' tb_run_$(RUNTAG).log; exit 1; }
 	@vvp -n tb_run_$(RUNTAG).vvp +HEX=run_$(RUNTAG).hex $(RUNARGS) | grep -v '^VCD\|readmemh'
 
@@ -655,6 +658,18 @@ cpi:
 	@$(MAKE) -s run PROG=../sw/examples/bench_alu.c RUNARGS=+PROFILE > cpi_alu.txt 2>&1 || { cat cpi_alu.txt; exit 1; }
 	@$(MAKE) -s run PROG=../sw/examples/bench_kernel.c RUNARGS=+PROFILE > cpi_kernel.txt 2>&1 || { cat cpi_kernel.txt; exit 1; }
 	@python3 -c "import re,sys; r=[(n,f,w,re.search(r'= ([0-9.]+) clocks per instruction', open(f).read())) for n,f,w in (('bench_alu','cpi_alu.txt','$(CPI_ALU)'),('bench_kernel','cpi_kernel.txt','$(CPI_KERNEL)'))]; ok=[m is not None and m.group(1)==w for n,f,w,m in r]; [print(('  ok    ' if o else '  FAIL  ')+'%s: %s clocks per instruction (documented %s)' % (n, m.group(1) if m else 'no profile line', w)) for o,(n,f,w,m) in zip(ok,r)]; print('%d checks, %d failures' % (len(ok), ok.count(False))); sys.exit(0 if all(ok) else 1)"
+
+# The instruction cache of the general builds (tp_icache in src/bus/tp_bus.sv): code
+# rewritten in PSRAM while cached runs fresh, two functions that share cache
+# indexes are told apart (plain tile build and the PERIPH_PLUS build), and
+# bench_kernel on the general build runs at its documented speed with the
+# same checksum as the tile.
+CPI_KERNEL_GENERAL = 29.35
+icache:
+	@$(MAKE) -s run PROG=../sw/examples/icache_check.c RUNARGS=+MAXCLK=400000 > icache_tile.txt 2>&1 || { cat icache_tile.txt; exit 1; }
+	@$(MAKE) -s run PROG=../sw/examples/icache_check.c RUNARGS=+MAXCLK=400000 RUNDEFS=-DTIQORA_PERIPH_PLUS 'RUNRTL=$$(PLUS_RTL)' > icache_gen.txt 2>&1 || { cat icache_gen.txt; exit 1; }
+	@$(MAKE) -s run PROG=../sw/examples/bench_kernel.c RUNARGS=+PROFILE RUNDEFS=-DTIQORA_PERIPH_PLUS 'RUNRTL=$$(PLUS_RTL)' > icache_cpi.txt 2>&1 || { cat icache_cpi.txt; exit 1; }
+	@python3 -c "import re,sys; t=open('icache_tile.txt').read(); g=open('icache_gen.txt').read(); c=open('icache_cpi.txt').read(); m=re.search(r'= ([0-9.]+) clocks per instruction', c); ok=['icache: alias 12 before 3 after 5 ok' in t, 'icache: alias 12 before 3 after 5 ok' in g, m is not None and m.group(1)=='$(CPI_KERNEL_GENERAL)', 'f47da72d fe70922f' in c]; [print(('  ok    ' if o else '  FAIL  ')+n) for o,n in zip(ok,['tile build: aliased and rewritten code runs correctly','general build: aliased and rewritten code runs correctly (tags, invalidation)','general build: bench_kernel %s clocks per instruction (documented $(CPI_KERNEL_GENERAL); the tile: $(CPI_KERNEL))' % (m.group(1) if m else '?'),'general build: bench_kernel checksum f47da72d fe70922f, as the tile'])]; print('%d checks, %d failures' % (len(ok), ok.count(False))); sys.exit(0 if all(ok) else 1)"
 
 # Time steps (TADJ) neither skip nor repeat a deadline: forward past an armed
 # deadline fires it once; backward behind a fired one does not refire it;

@@ -260,6 +260,20 @@
    "port_notes": {"arm_sel": "[2] channel 0 or 1", "trig": "[2] TRIG0, TRIG1", "pw_in": "[32] pulse width in ticks; bits above 15 ignored"},
    "tests": ["soc", "xpulse", "wrap", "adjust", "tour"]
   },
+  "tp_icache": {
+   "title": "Instruction cache",
+   "category": "memory",
+   "summary": "Eight one-word lines between the core's fetch port and the bus, in the FPGA and full-chip builds only: a loop of up to 8 words runs without reopening the flash stream.",
+   "example": "CRC-32's 7-instruction inner loop fetches from the cache after its first pass; bench_kernel drops from 40.30 to 29.35 clocks per instruction.",
+   "stages": ["combinational: hit from line index, tag and valid bit", "register: a line is written when the core takes a word the bus fetched"],
+   "handshake": "The core's fetch port: a hit answers in the clock the core is ready, like the boot ROM; a miss passes to the bus unchanged.",
+   "latency": "Hit: same clock. Miss: the bus's own fetch time.",
+   "reset": "All lines invalid; its copy of the flash stream position closed.",
+   "errors": "None: a store to a cached word invalidates its line, so rewritten code runs fresh.",
+   "stall": "None; the word the flash stream already stands at is left to the stream.",
+   "port_notes": {"d_req": "store snoop: a store to a cached word invalidates its line"},
+   "tests": ["icache"]
+  },
   "tp_simd": {
    "title": "GPU mode: byte SIMD",
    "category": "compute",

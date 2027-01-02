@@ -107,7 +107,7 @@ The links above are the GitHub Pages copy, published by `.github/workflows/pages
 | **I/O** | 8 inputs · 8 outputs · UART on the demo board's USB bridge |
 | **Timing** | 32-bit timebase with rate trim · 2 deadline triggers · 8 capture channels · event queue |
 | **Programming** | through the demo board's own USB-C port, a USB-UART adapter, or the flasher |
-| **Speed** | 18.3 clocks per instruction on straight-line code, 40.3 on a mixed sort/checksum/CRC benchmark (measured, RTL simulation, v20): 2.7 and 1.2 million instructions/s at 50 MHz |
+| **Speed** | 18.3 clocks per instruction on straight-line code, 40.3 on a mixed sort/checksum/CRC benchmark (measured, RTL simulation, v20): 2.7 and 1.2 million instructions/s at 50 MHz. The general builds (modes, peripherals) add an 8-line instruction cache: 29.35 on the same benchmark, 1.7 million instructions/s (measured, RTL simulation, v48, `make -C test icache`) |
 | **Logic timing** | 8.98 ns worst path at the slow corner against 20 ns (estimate before wires, `make timing`, branch timing-speed-2 6966205; was 12.45 ns on main 3684851); routed: +7.82 ns typical, +1.15 ns at the worst slow corner (measured, GitHub run 50600021640, branch v29-slew c09e59f; +2.86 ns before the slew repair, run 43126414733) |
 | **Area** | 50,965 µm² of standard cells, 44% of the 3 × 2 die (measured, `make area`, Yosys 0.33, main 3684851, 2026-10-27, with the cells this design's flow excludes (src/synth_exclude.cells) removed; before placement) |
 | **Cost** | 3 × 2 Tiny Tapeout tiles = 420 € (70 € a tile, the price this README has always used) |

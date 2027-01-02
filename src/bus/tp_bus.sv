@@ -156,3 +156,155 @@ module tp_bus
     wire _unused = &{1'b0, imem_addr[27:24], dmem_addr[27:24], 1'b0};
 
 endmodule : tp_bus
+
+// tp_icache — a small direct-mapped instruction cache for the general builds.
+//
+// Why: code runs from a QSPI flash (or PSRAM) that streams sequential words
+// cheaply but charges a full preamble (chip select, address, mode, dummy
+// nibbles) after every taken branch and after every load or store, because
+// the data access closes the instruction stream. A short loop pays that
+// preamble on every iteration. Measured on the plain build, bench_kernel
+// spends 43% of its clocks in FETCH and a fetch averages 28.8 clocks
+// against 18 for a streamed word.
+//
+// What: LINES one-word lines, indexed by addr[2 +: IW], each with a tag of
+// the device bit (flash or PSRAM) and the rest of the 24-bit offset. A loop
+// of up to LINES words that fits without two words on one index runs from
+// the cache after its first pass, whatever loads and stores it does.
+//
+// Where: between the core's instruction port and tp_bus. On a hit the word
+// is answered in the same clock, like the boot ROM, and the request never
+// reaches the bus, so the bus's own fetch/data policy is untouched. On a
+// miss the request passes through unchanged; the word is written into its
+// line in the clock the core takes it (the address is still stable then,
+// which is the bus contract). Only flash and PSRAM addresses are cached.
+//
+// Policy: a hit is NOT used for the one word the flash stream is already
+// positioned at, because that word costs only a streamed fetch and taking
+// it from the cache would leave the stream behind, so the word after it
+// would pay a full preamble instead. Measured with 4 lines and no such rule,
+// bench_kernel got slower than with no cache (41.89 against 40.30 clocks per
+// instruction). The cache keeps its own copy of where the stream is
+// (qspi_ctrl's next_seq_addr/stream_open): a flash read, fetch or load,
+// leaves it open at the next word; a PSRAM access or any store closes it. The
+// copy only steers this choice; a wrong guess costs clocks, never a wrong
+// word.
+//
+// Coherence: a store to flash or PSRAM whose index and tag match a line
+// invalidates that line while the store is requested, so code copied into
+// PSRAM (the loader) or rewritten in place is fetched fresh.
+//
+// Cost: LINES * (32 + TAGW + 1) flip-flops. Off in the Tiny Tapeout tile
+// (tp_soc only instantiates it in the TIQORA_MODES and TIQORA_PERIPH_PLUS
+// builds), whose netlist stays identical.
+//
+// It lives in this file, behind the general-build defines, so every file
+// list (tile, macros, FPGA, atlas) stays as it was and the tile build reads
+// the same tokens as before.
+`ifdef TIQORA_MODES
+`define TP_BUS_ICACHE
+`endif
+`ifdef TIQORA_PERIPH_PLUS
+`define TP_BUS_ICACHE
+`endif
+`ifdef TP_BUS_ICACHE
+/* verilator lint_off DECLFILENAME */
+
+module tp_icache #(
+    parameter int LINES = 8                 // power of two
+) (
+    input  wire  logic        clk,
+    input  wire  logic        rst,
+
+    // from the core
+    input  wire  logic        c_req,
+    input  wire  logic [31:0] c_addr,
+    input  wire  logic        c_ready,
+    output logic              c_rvalid,
+    output logic [31:0]       c_rdata,
+
+    // to tp_bus (same shape)
+    output logic              b_req,
+    output logic              b_ready,
+    input  wire  logic        b_rvalid,
+    input  wire  logic [31:0] b_rdata,
+
+    // the core's data port, for invalidation
+    input  wire  logic        d_req,
+    input  wire  logic        d_we,
+    input  wire  logic [31:0] d_addr
+);
+    localparam int IW   = $clog2(LINES);
+    localparam int TAGW = 1 + 22 - IW;      // device bit + addr[23:2+IW]
+
+    logic [31:0]     data  [LINES];
+    logic [TAGW-1:0] tag   [LINES];
+    logic [LINES-1:0] valid;
+
+    // device decode and tags, for the fetch (c_) and the store (d_) address
+    logic c_ext, d_ext, c_flash, d_flash;
+    assign c_flash = (c_addr[31:28] == tp_pkg::DEV_FLASH);
+    assign d_flash = (d_addr[31:28] == tp_pkg::DEV_FLASH);
+    assign c_ext   = c_flash || (c_addr[31:28] == tp_pkg::DEV_PSRAM);
+    assign d_ext   = d_flash || (d_addr[31:28] == tp_pkg::DEV_PSRAM);
+    logic [TAGW-1:0] c_tag, d_tag;
+    assign c_tag = {!c_flash, c_addr[23:2+IW]};
+    assign d_tag = {!d_flash, d_addr[23:2+IW]};
+
+    logic [IW-1:0] ci, di;
+    assign ci = c_addr[2 +: IW];
+    assign di = d_addr[2 +: IW];
+
+    // where the flash stream stands (a copy of qspi_ctrl's view)
+    logic [21:0] s_next;                    // word address, addr[23:2]
+    logic        s_open;
+    logic        streamed;                  // the bus would stream this word
+    assign streamed = s_open && c_flash && (c_addr[23:2] == s_next);
+
+    logic hit;
+    assign hit = c_ext && valid[ci] && (tag[ci] == c_tag) && !streamed;
+
+    assign b_req    = c_req   && !hit;
+    assign b_ready  = c_ready && !hit;
+    assign c_rvalid = hit ? c_ready : b_rvalid;
+    assign c_rdata  = hit ? data[ci] : b_rdata;
+
+    logic fill, inval;
+    assign fill  = b_rvalid && c_ext;
+    assign inval = d_req && d_we && d_ext && valid[di] && (tag[di] == d_tag);
+
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            valid <= '0;
+        end else begin
+            if (fill)  valid[ci] <= 1'b1;
+            if (inval) valid[di] <= 1'b0;   // a store wins over a fill on the same clock
+        end
+    end
+
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            s_open <= 1'b0;
+            s_next <= '0;
+        end else if (b_rvalid && c_ext) begin
+            s_open <= c_flash;
+            s_next <= c_addr[23:2] + 22'd1;
+        end else if (d_req && d_ext) begin
+            s_open <= d_flash && !d_we;
+            s_next <= d_addr[23:2] + 22'd1;
+        end
+    end
+
+    always_ff @(posedge clk) begin
+        if (fill) begin
+            data[ci] <= b_rdata;
+            tag[ci]  <= c_tag;
+        end
+    end
+
+    wire _unused = &{1'b0, c_addr[27:24], c_addr[1:0], d_addr[27:24], d_addr[1:0], 1'b0};
+
+endmodule : tp_icache
+/* verilator lint_on DECLFILENAME */
+`undef TP_BUS_ICACHE
+`endif

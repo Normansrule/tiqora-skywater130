@@ -32,8 +32,10 @@ io_delay_pct = 20
 # at 62.5% and left one net over the fanout limit (a buf_12 wire buffer
 # with 12 loads, limit 10; targets run 52102080641, 46/55); 470 x 470
 # passed 55/55 and G7 at 61.2%, setup +4.867 ns max_ss (run 52117172551;
-# 480 x 480 also passed, +4.164 ns, run 52117174705).
-die_um = [470, 470]
+# 480 x 480 also passed, +4.164 ns, run 52117174705). The instruction cache
+# (v48) adds about 18,700 um2 synthesised (estimate from the peripherals
+# build, Yosys 0.33), so the die grows to 500 x 500 to stay near 62%.
+die_um = [500, 500]
 density_pct = 50
 max_util_pct = 45
 

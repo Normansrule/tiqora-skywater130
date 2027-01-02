@@ -167,13 +167,22 @@
     "tt_um_normansrule_tiqora/u_soc/u_rom",
     "tt_um_normansrule_tiqora/u_soc/u_sync"
    ],
+   "children_modes": [
+    "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
+    "tt_um_normansrule_tiqora/u_soc/u_bus",
+    "tt_um_normansrule_tiqora/u_soc/u_icache",
+    "tt_um_normansrule_tiqora/u_soc/u_periph",
+    "tt_um_normansrule_tiqora/u_soc/u_qspi",
+    "tt_um_normansrule_tiqora/u_soc/u_rom",
+    "tt_um_normansrule_tiqora/u_soc/u_sync"
+   ],
    "errors": "None of its own.",
    "example": "uo = (GPIO_SEL & function) | (~GPIO_SEL & GPIO_OUT): with GPIO_SEL = 0x11 only TRIG0 and UART TX keep their functions.",
    "ff_bits": 4,
    "file": "src/tp_soc.sv",
    "handshake": "Wiring between blocks; its only state is the read latency, the RAM select and its own glue.",
    "latency": "Output mux is combinational.",
-   "line": 47,
+   "line": 66,
    "module": "tp_soc",
    "params": {
     "DEPTH": "2",
@@ -1905,6 +1914,112 @@
     "modes"
    ],
    "title": "GPU mode: byte SIMD"
+  },
+  {
+   "builds": [
+    "modes"
+   ],
+   "category": "memory",
+   "children": [],
+   "errors": "None: a store to a cached word invalidates its line, so rewritten code runs fresh.",
+   "example": "CRC-32's 7-instruction inner loop fetches from the cache after its first pass; bench_kernel drops from 40.30 to 29.35 clocks per instruction.",
+   "ff_bits": 31,
+   "file": "src/bus/tp_bus.sv",
+   "handshake": "The core's fetch port: a hit answers in the clock the core is ready, like the boot ROM; a miss passes to the bus unchanged.",
+   "latency": "Hit: same clock. Miss: the bus's own fetch time.",
+   "line": 213,
+   "module": "tp_icache",
+   "only_in": "modes",
+   "params": {
+    "LINES": "`TP_ICACHE"
+   },
+   "path": "tt_um_normansrule_tiqora/u_soc/u_icache",
+   "port_notes": {
+    "d_req": "store snoop: a store to a cached word invalidates its line"
+   },
+   "ports": [
+    {
+     "dir": "input",
+     "name": "clk",
+     "width": 1
+    },
+    {
+     "dir": "input",
+     "name": "rst",
+     "width": 1
+    },
+    {
+     "dir": "input",
+     "name": "c_req",
+     "width": 1
+    },
+    {
+     "dir": "input",
+     "name": "c_addr",
+     "width": 32
+    },
+    {
+     "dir": "input",
+     "name": "c_ready",
+     "width": 1
+    },
+    {
+     "dir": "output",
+     "name": "c_rvalid",
+     "width": 1
+    },
+    {
+     "dir": "output",
+     "name": "c_rdata",
+     "width": 32
+    },
+    {
+     "dir": "output",
+     "name": "b_req",
+     "width": 1
+    },
+    {
+     "dir": "output",
+     "name": "b_ready",
+     "width": 1
+    },
+    {
+     "dir": "input",
+     "name": "b_rvalid",
+     "width": 1
+    },
+    {
+     "dir": "input",
+     "name": "b_rdata",
+     "width": 32
+    },
+    {
+     "dir": "input",
+     "name": "d_req",
+     "width": 1
+    },
+    {
+     "dir": "input",
+     "name": "d_we",
+     "width": 1
+    },
+    {
+     "dir": "input",
+     "name": "d_addr",
+     "width": 32
+    }
+   ],
+   "reset": "All lines invalid; its copy of the flash stream position closed.",
+   "stages": [
+    "combinational: hit from line index, tag and valid bit",
+    "register: a line is written when the core takes a word the bus fetched"
+   ],
+   "stall": "None; the word the flash stream already stands at is left to the stream.",
+   "summary": "Eight one-word lines between the core's fetch port and the bus, in the FPGA and full-chip builds only: a loop of up to 8 words runs without reopening the flash stream.",
+   "tests": [
+    "icache"
+   ],
+   "title": "Instruction cache"
   }
  ],
  "builds": {
@@ -3748,6 +3863,370 @@
    "const_bits": 0,
    "drivers": [
     {
+     "bits": 32,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_bus",
+     "port": "imem_rdata"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 32,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "b_rdata"
+    }
+   ],
+   "net": "bi_rdata",
+   "only_in": "modes",
+   "width": 32
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "b_ready"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_bus",
+     "port": "imem_ready"
+    }
+   ],
+   "net": "bi_ready",
+   "only_in": "modes",
+   "width": 1
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "b_req"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_bus",
+     "port": "imem_req"
+    }
+   ],
+   "net": "bi_req",
+   "only_in": "modes",
+   "width": 1
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_bus",
+     "port": "imem_rvalid"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "b_rvalid"
+    }
+   ],
+   "net": "bi_rvalid",
+   "only_in": "modes",
+   "width": 1
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc",
+     "port": "clk"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
+     "port": "clk"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_bus",
+     "port": "clk"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "clk"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_periph",
+     "port": "clk"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_qspi",
+     "port": "clk"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_sync",
+     "port": "clk"
+    }
+   ],
+   "net": "clk",
+   "only_in": "modes",
+   "width": 1
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 32,
+     "block": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
+     "port": "dmem_addr"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 32,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_bus",
+     "port": "dmem_addr"
+    },
+    {
+     "bits": 32,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "d_addr"
+    }
+   ],
+   "net": "dmem_addr",
+   "only_in": "modes",
+   "width": 32
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
+     "port": "dmem_req"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_bus",
+     "port": "dmem_req"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "d_req"
+    }
+   ],
+   "net": "dmem_req",
+   "only_in": "modes",
+   "width": 1
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
+     "port": "dmem_we"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_bus",
+     "port": "dmem_we"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "d_we"
+    }
+   ],
+   "net": "dmem_we",
+   "only_in": "modes",
+   "width": 1
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 32,
+     "block": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
+     "port": "imem_addr"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 32,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_bus",
+     "port": "imem_addr"
+    },
+    {
+     "bits": 32,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "c_addr"
+    }
+   ],
+   "net": "imem_addr",
+   "only_in": "modes",
+   "width": 32
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 32,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "c_rdata"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 32,
+     "block": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
+     "port": "imem_rdata"
+    }
+   ],
+   "net": "imem_rdata",
+   "only_in": "modes",
+   "width": 32
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
+     "port": "imem_ready"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "c_ready"
+    }
+   ],
+   "net": "imem_ready",
+   "only_in": "modes",
+   "width": 1
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
+     "port": "imem_req"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "c_req"
+    }
+   ],
+   "net": "imem_req",
+   "only_in": "modes",
+   "width": 1
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "c_rvalid"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
+     "port": "imem_rvalid"
+    }
+   ],
+   "net": "imem_rvalid",
+   "only_in": "modes",
+   "width": 1
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc",
+     "port": "rst"
+    }
+   ],
+   "in": "tt_um_normansrule_tiqora/u_soc",
+   "loads": [
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
+     "port": "rst"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_bus",
+     "port": "rst"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_icache",
+     "port": "rst"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_periph",
+     "port": "rst"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_qspi",
+     "port": "rst"
+    },
+    {
+     "bits": 1,
+     "block": "tt_um_normansrule_tiqora/u_soc/u_sync",
+     "port": "rst"
+    }
+   ],
+   "net": "rst",
+   "only_in": "modes",
+   "width": 1
+  },
+  {
+   "const_bits": 0,
+   "drivers": [
+    {
      "bits": 1,
      "block": "tt_um_normansrule_tiqora/u_soc/g_cpu.u_core",
      "port": "clk"
@@ -3950,7 +4429,7 @@
    "src/accel/tp_simd.sv": "9402e7b46eacc351e09dbffd4a7b6be695621db7aa0aa8ca2218dfc2cc0d471c",
    "src/boot/tp_bootrom.sv": "ed2cc770fb7239cdabe8041cdae5734f650e1ecb68e36927f1a867ac006769b4",
    "src/bus/qspi_ctrl.sv": "2c588a5eef3ae2bb512d372cc4f04cf901530fc11590e629bb6027c88dc29740",
-   "src/bus/tp_bus.sv": "d4952bc29530e89dc68a6aed4c7a31dcb3d1dcb5571579ae2f6f2225e3e00464",
+   "src/bus/tp_bus.sv": "6c60ca95ea2f6a59ffb0496390bfc53732bfeedde662857cfe08fc828daf2ee0",
    "src/core/tp_ncore.sv": "0a20f97247adbaee5312cf100ecfdbe49b592f129d73961ca6e416fbf353a951",
    "src/core/tp_nregfile.sv": "09d6e11f07b673f51755a38a308f5d2edf0bdc9bcba88131bf019d48cdde7d54",
    "src/periph/tp_periph.sv": "763f2feff45731fac5e0cda9d290a60eff77d89b7f66d88df82cc8bcd8855ba0",
@@ -3962,7 +4441,7 @@
    "src/sync/sync_unit.sv": "9ad16c1dfd395baef41c49e843534e9599076000809cd348ae90da76bad608b2",
    "src/tp_drive.sv": "225c674410fb4615620c26e5aaea0222739363ec4f32183b87e7f8453c4abbbf",
    "src/tp_pkg.sv": "9b395a7ca1a5463f47bafcbc45e91203c29df2d921f645612df4c21320d1853a",
-   "src/tp_soc.sv": "1651cf4eb3ac016d579989228bcb1f24deccaf7a7b0f9f380b144941b2faf82f",
+   "src/tp_soc.sv": "807736ddb323e9a8f9e827a4e838d877b5a2e84117562c5055189d52e553bdcf",
    "src/tt_um_normansrule_tiqora.sv": "6cbb8a2d7085554793ee8abaed1756dd5afa103a738b63fea86200ab675d8b5c"
   },
   "tool": "Yosys 0.33"

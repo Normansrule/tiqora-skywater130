@@ -29,8 +29,8 @@
     "DIE_AREA": [
         0,
         0,
-        470,
-        470
+        500,
+        500
     ],
     "PL_TARGET_DENSITY_PCT": 50,
     "VDD_NETS": [
